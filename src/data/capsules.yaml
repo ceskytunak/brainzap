@@ -1,8 +1,17 @@
-- id: '0'
-  volumeMl: 0.68
-  status: draft
-  sources: []
 - id: '00'
-  volumeMl: 0.95
+  volumeMl: 0.91
+  fillMg: 600
   status: draft
-  sources: []
+  sources:
+    - title: 'Capsugel: "Capsule Bottles" factsheet (c3a-38192-v4), row "Capacity: Capsule volume ml", size 00 = 0.91 ml (Internet Archive copy, 2024-02-26)'
+      url: https://web.archive.org/web/20240226041233/https://www.capsugel.com/cpsl-web/kc/pdfs/Capsule_bottle_factsheet.pdf
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap research: capsule volumes (owner decision 2026-12-06: size 00 = 0.91 ml)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/capsules.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: "BrainZap research: owner's reference recipe (a hand-filled size 00 capsule holds about 600 mg)"
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/owner-recipe.md
+      publisher: other
+      accessed: 2026-12-06

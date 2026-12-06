@@ -1,9 +1,39 @@
+# Spec 14.2: the owner's reference amounts per serving, in each ingredient's default form.
+# The calculator scales them to fill one size 00 capsule; the mode sets the beetroot share.
 - id: easy
   name: { cs: Easy }
   filler: beetroot
-  caffeineShare:
-    - { ingredient: caffeine_anhydrous, share: 1 }
-  fixedActives:
-    - { ingredient: panax_ginseng, mgPerServing: 600, ulMgPerDay: 2000 }
+  recipe:
+    - { ingredient: matcha, mg: 220 }
+    # Dried-root equivalent; vyhláška č. 58/2018 Sb., příloha 1, řádek 9: max. 2000 mg dried root a day.
+    - { ingredient: panax_ginseng, mg: 150, ulMgPerDay: 2000 }
+    - { ingredient: guarana, mg: 130 }
+    - { ingredient: caffeine_anhydrous, mg: 100 }
+    # EFSA/SCF UL for nicotinamide: 900 mg/day (adults).
+    - { ingredient: nicotinamide, mg: 30, ulMgPerDay: 900 }
+    # Owner's 5 mg lowered to 4 mg so 3 servings stay within the EFSA 2023 UL of 12 mg/day.
+    - { ingredient: vitamin_b6, mg: 4, ulMgPerDay: 12 }
+    # 9 µg; EFSA/SCF set no UL for vitamin B12.
+    - { ingredient: vitamin_b12, mg: 0.009 }
   status: draft
-  sources: []
+  sources:
+    - title: "BrainZap research: owner's reference recipe (2026-12-06), one size 00 capsule at most 3× a day"
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/owner-recipe.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap spec, section 14: calculator model v3, fixed recipe per 00 capsule'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, příloha 1, část 1, řádek 9 (Panax ginseng, sušený kořen, 2000 mg)'
+      url: https://e-sbirka.gov.cz/sb/2018/58
+      publisher: CZ
+      accessed: 2026-12-06
+    - title: 'EFSA NDA Panel: Scientific opinion on the tolerable upper intake level for vitamin B6. EFSA Journal 2023;21(5):e08006 (UL 12 mg/day, adults)'
+      url: https://doi.org/10.2903/j.efsa.2023.8006
+      publisher: EFSA
+      accessed: 2026-12-06
+    - title: 'EFSA: Tolerable Upper Intake Levels for Vitamins and Minerals (2006), SCF opinion on nicotinic acid and nicotinamide (niacin), 2002 (UL for nicotinamide 900 mg/day, adults)'
+      url: https://www.efsa.europa.eu/sites/default/files/efsa_rep/blobserver_assets/ndatolerableuil.pdf
+      publisher: EFSA
+      accessed: 2026-12-06
