@@ -12,7 +12,7 @@ describeSafetyProperties('fixture dataset', fixtureDataset);
  */
 const bindingUls = structuredClone(fixtureDataset);
 const bindingRecipe = bindingUls.bases.find((b) => b.id === 'easy')!.recipe;
-bindingRecipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.954 → 2
+bindingRecipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.956 → 2
 bindingRecipe.find((e) => e.ingredient === 'vitamin_b6')!.ulMgPerDay = 8; // 8 / 3.785 → 2
 describeSafetyProperties('fixture with binding ULs', bindingUls);
 

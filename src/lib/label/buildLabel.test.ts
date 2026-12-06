@@ -97,26 +97,26 @@ describe('buildLabel: fixture `strong` blend (80 kg, light, normal, 00)', () => 
 });
 
 describe('buildLabel: ginseng', () => {
-  // Light mode, spec 14.4: ginseng 70.977 mg dried root; a 4:1 extract weighs 70.977 / 4 = 17.744 mg.
+  // Light mode, spec 14.4: ginseng 70.978 mg dried root; a 4:1 extract weighs 70.978 / 4 = 17.744 mg.
   test('the extract line states the dried-root equivalent', () => {
     const l = label(withGinseng(4));
     const row = l.perServing.rows.find((r) => r.ingredientId === 'panax_ginseng')!;
     expect(row.text).toBe('ženšen, extrakt 4:1 – 17,7 mg, odpovídá 71 mg sušeného kořene');
     expect(row).toMatchObject({ extractRatio: 4 });
     expect(row.mg).toBeCloseTo(17.744, 3);
-    expect(row.rootEquivalentMg).toBeCloseTo(70.977, 3);
+    expect(row.rootEquivalentMg).toBeCloseTo(70.978, 3);
   });
 
   test('the plain root powder is an ordinary row with its raw numbers', () => {
     const row = label(withGinseng()).perServing.rows.find((r) => r.ingredientId === 'panax_ginseng')!;
     expect(row).toMatchObject({ text: 'ženšen – 71 mg', extractRatio: 1 });
-    expect(row.mg).toBeCloseTo(70.977, 3);
+    expect(row.mg).toBeCloseTo(70.978, 3);
     expect(row.rootEquivalentMg).toBe(row.mg);
   });
 
   test('every recipe entry above 0 mg is a row, the vitamins included', () => {
     const ids = label(withGinseng()).perServing.rows.map((r) => r.ingredientId);
-    expect(ids).toEqual(['beetroot', 'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6', 'vitamin_b12']);
+    expect(ids).toEqual(['beetroot', 'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6']);
   });
 
   test('label values are echoed with the accuracy sentence', () => {

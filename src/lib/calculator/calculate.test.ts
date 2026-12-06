@@ -27,18 +27,18 @@ const gramsOf = (r: CalculatorResult, id: string) => r.batch.find((b) => b.ingre
 const totalMg = (r: CalculatorResult) => r.perServing.reduce((sum, a) => sum + a.mg, 0);
 
 /*
- * Spec 14.4, computed independently in Python (not from this code): s = 600 / 634.009,
+ * Spec 14.4, computed independently in Python (not from this code): s = 600 / 634 = 0.946372,
  * mass = recipe mg × s × fraction (max 1, balanced 0.8, light 0.5), beetroot fills the rest.
  * Caffeine max/min at 1015/985 (anhydrous), 51.8/13.27 (matcha), 60/11 (guarana) mg/g.
  * The 3-decimal caffeine values are the same computation, the table prints 2 decimals.
  */
 const SPEC_14_4: Record<Mode, {
-  matcha: number; ginseng: number; guarana: number; anhydrous: number; nicotinamide: number; b6: number; b12: number;
+  matcha: number; ginseng: number; guarana: number; anhydrous: number; nicotinamide: number; b6: number;
   beetroot: number; caffeineMin: number; caffeineMax: number; servings: number;
 }> = {
-  max: { matcha: 208.199, ginseng: 141.954, guarana: 123.027, anhydrous: 94.636, nicotinamide: 28.391, b6: 3.785, b12: 0.0085, beetroot: 0, caffeineMin: 97.332, caffeineMax: 114.222, servings: 3 },
-  balanced: { matcha: 166.559, ginseng: 113.563, guarana: 98.421, anhydrous: 75.709, nicotinamide: 22.713, b6: 3.028, b12: 0.0068, beetroot: 120, caffeineMin: 77.866, caffeineMax: 91.377, servings: 3 },
-  light: { matcha: 104.099, ginseng: 70.977, guarana: 61.513, anhydrous: 47.318, nicotinamide: 14.195, b6: 1.893, b12: 0.0043, beetroot: 300, caffeineMin: 48.666, caffeineMax: 57.111, servings: 3 },
+  max: { matcha: 208.202, ginseng: 141.956, guarana: 123.028, anhydrous: 94.637, nicotinamide: 28.391, b6: 3.785, beetroot: 0, caffeineMin: 97.334, caffeineMax: 114.223, servings: 3 },
+  balanced: { matcha: 166.562, ginseng: 113.565, guarana: 98.423, anhydrous: 75.710, nicotinamide: 22.713, b6: 3.028, beetroot: 120, caffeineMin: 77.867, caffeineMax: 91.379, servings: 3 },
+  light: { matcha: 104.101, ginseng: 70.978, guarana: 61.514, anhydrous: 47.319, nicotinamide: 14.196, b6: 1.893, beetroot: 300, caffeineMin: 48.667, caffeineMax: 57.112, servings: 3 },
 };
 /** The table's own 2-decimal caffeine column. */
 const SPEC_14_4_CAFFEINE_2DP: Record<Mode, [number, number]> = { max: [97.33, 114.22], balanced: [77.87, 91.38], light: [48.67, 57.11] };
@@ -54,7 +54,6 @@ describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table
     expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(row.anhydrous, 3);
     expect(mgOf(r, 'nicotinamide')).toBeCloseTo(row.nicotinamide, 3);
     expect(mgOf(r, 'vitamin_b6')).toBeCloseTo(row.b6, 3);
-    expect(mgOf(r, 'vitamin_b12')).toBeCloseTo(row.b12, 4);
   });
   test('the beetroot filler', () => expect(mgOf(r, 'beetroot')).toBeCloseTo(row.beetroot, 3));
   test('caffeine min and max per serving', () => {
@@ -72,7 +71,7 @@ describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table
   });
   test('perServing lists every recipe entry and the filler, in recipe order', () => {
     expect(r.perServing.map((a) => a.ingredientId)).toEqual([
-      'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6', 'vitamin_b12', 'beetroot',
+      'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6', 'beetroot',
     ]);
   });
   test('ginseng is reported in dried-root equivalents', () => {
@@ -86,10 +85,10 @@ describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table
 describe('calculate: batch', () => {
   test('actives are floored, the filler rounds to nearest (balanced, batch 100)', () => {
     const r = ok({ mode: 'balanced' });
-    // anhydrous 75.7087 mg × 100 = 7.57087 g → 7.57; matcha 16.65591 g → 16.65 (nearest would be 16.66).
+    // anhydrous 75.7098 mg × 100 = 7.57098 g → 7.57; matcha 16.65615 g → 16.65 (nearest would be 16.66).
     expect(gramsOf(r, 'caffeine_anhydrous')).toBe(7.57);
     expect(gramsOf(r, 'matcha')).toBe(16.65);
-    // vitamin B6 3.0283 mg × 100 = 0.30283 g; below 1 g the step is 1 mg → 0.302 g.
+    // vitamin B6 3.0284 mg × 100 = 0.30284 g; below 1 g the step is 1 mg → 0.302 g.
     expect(gramsOf(r, 'vitamin_b6')).toBe(0.302);
     expect(gramsOf(r, 'beetroot')).toBe(12);
   });
@@ -100,7 +99,7 @@ describe('calculate: batch', () => {
   });
   test('a capsule with a smaller fillMg scales every mass (0: 450 mg)', () => {
     const r = ok({ capsuleSize: '0' });
-    expect(mgOf(r, 'matcha')).toBeCloseTo(208.1989 * 0.75, 3);
+    expect(mgOf(r, 'matcha')).toBeCloseTo(208.2019 * 0.75, 3);
     expect(totalMg(r)).toBeCloseTo(450, 9);
   });
 });
@@ -108,7 +107,7 @@ describe('calculate: batch', () => {
 describe('calculate: weight and tolerance are a safety check (spec 14.3)', () => {
   const outcome = (input: Partial<CalculatorInput>, data = fixtureDataset) => calculate({ ...baseInput, ...input }, data);
 
-  // Max mode 114.222 mg: needs 38.07 kg at normal tolerance, 114.222 / 2.1 = 54.39 kg at low.
+  // Max mode 114.223 mg: needs 38.07 kg at normal tolerance, 114.223 / 2.1 = 54.39 kg at low.
   test('max at 50 kg low tolerance is too strong; balanced is the strongest allowed', () => {
     expect(outcome({ weightKg: 50, tolerance: 'low' })).toEqual({ kind: 'mode_too_strong', strongestAllowed: 'balanced' });
   });
@@ -158,20 +157,20 @@ describe('calculate: weight and tolerance are a safety check (spec 14.3)', () =>
 describe('calculate: label values change the powder mass, never the dose (spec 14.2)', () => {
   const withOverride = (o: IngredientOverride, input: Partial<CalculatorInput> = {}) => ok({ ...input, overrides: [o] });
 
-  test('caffeine 95 % (outside 98.5–101.5 %): anhydrous mass 75.709 × 1.015 / 0.95, caffeine unchanged (balanced)', () => {
+  test('caffeine 95 % (outside 98.5–101.5 %): anhydrous mass 75.710 × 1.015 / 0.95, caffeine unchanged (balanced)', () => {
     const plain = ok({ mode: 'balanced' });
     const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }, { mode: 'balanced' });
     const mass = (plain.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg * 1.015) / 0.95;
     expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(mass, 9);
-    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(80.889, 3);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(80.890, 3);
     expect(r.caffeinePerServingMg.max).toBeCloseTo(plain.caffeinePerServingMg.max, 9);
     // A lower content needs MORE powder, so the filler shrinks by the difference.
-    expect(mgOf(r, 'beetroot')).toBeCloseTo(120 - (80.889 - 75.709), 2);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(120 - (80.890 - 75.710), 2);
     expect(totalMg(r)).toBeCloseTo(600, 9);
     expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }]);
   });
   test('caffeine 95 % in max mode would overfill the capsule: unfeasible, never ok', () => {
-    // 94.636 × 1.015 / 0.95 = 101.111 mg; the active mix would weigh 606.47 mg in a 600 mg capsule.
+    // 94.637 × 1.015 / 0.95 = 101.112 mg; the active mix would weigh 606.475 mg in a 600 mg capsule.
     expect(calculate({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] }, fixtureDataset)).toEqual({
       kind: 'unfeasible',
       reason: 'capsule_overflow',
@@ -183,23 +182,23 @@ describe('calculate: label values change the powder mass, never the dose (spec 1
     expect(r.caffeinePerServingMg).toEqual(ok({}).caffeinePerServingMg);
     expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }]);
   });
-  test('ginseng 4:1: mass 141.954 / 4, the filler grows by the difference, the UL counts root', () => {
+  test('ginseng 4:1: mass 141.956 / 4, the filler grows by the difference, the UL counts root', () => {
     const r = ok({ confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
-    expect(mgOf(r, 'panax_ginseng')).toBeCloseTo(141.954 / 4, 3);
-    expect(mgOf(r, 'beetroot')).toBeCloseTo(141.954 - 141.954 / 4, 3);
+    expect(mgOf(r, 'panax_ginseng')).toBeCloseTo(141.9558 / 4, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(141.9558 - 141.9558 / 4, 3);
     expect(r.recipeActives).toHaveLength(1);
     expect(r.recipeActives[0]).toMatchObject({ ingredientId: 'panax_ginseng', extractRatio: 4 });
-    expect(r.recipeActives[0]!.mg).toBeCloseTo(35.488, 3);
-    expect(r.recipeActives[0]!.rootEquivalentMg).toBeCloseTo(141.954, 3);
+    expect(r.recipeActives[0]!.mg).toBeCloseTo(35.489, 3);
+    expect(r.recipeActives[0]!.rootEquivalentMg).toBeCloseTo(141.956, 3);
     expect(r.caffeinePerServingMg).toEqual(ok({}).caffeinePerServingMg);
   });
-  test('guarana 30 % extract: the mass shrinks to 123.027 × 60 / 300, the caffeine is unchanged', () => {
+  test('guarana 30 % extract: the mass shrinks to 123.028 × 60 / 300, the caffeine is unchanged', () => {
     const r = withOverride({ ingredientId: 'guarana', caffeinePercent: 30 });
-    expect(mgOf(r, 'guarana')).toBeCloseTo((123.0266 * 60) / 300, 3);
-    expect(mgOf(r, 'beetroot')).toBeCloseTo(123.0266 - (123.0266 * 60) / 300, 3);
-    expect(r.caffeinePerServingMg.max).toBeCloseTo(114.222, 3);
+    expect(mgOf(r, 'guarana')).toBeCloseTo((123.0284 * 60) / 300, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(123.0284 - (123.0284 * 60) / 300, 3);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(114.223, 3);
     // Exact content: guarana contributes 7.382 mg at both ends, so the minimum rises.
-    expect(r.caffeinePerServingMg.min).toBeCloseTo(97.3324 - 123.0266 * 0.011 + 123.0266 * 0.06, 3);
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(97.3338 - 123.0284 * 0.011 + 123.0284 * 0.06, 3);
   });
   test('a label value never raises any active dose (every mode, every override bound)', () => {
     for (const mode of ['light', 'balanced', 'max'] as const) {
@@ -244,7 +243,7 @@ describe('calculate: ULs limit servings per day', () => {
     return data;
   };
 
-  test('a binding ginseng UL: 300 / 141.954 → 2 servings', () => {
+  test('a binding ginseng UL: 300 / 141.956 → 2 servings', () => {
     expect(ok({}, withUl('panax_ginseng', 300)).maxServingsPerDay).toBe(2);
   });
   test('the ginseng UL counts root equivalents, not extract mass (4:1 → 35.5 mg would allow 3)', () => {
@@ -263,7 +262,7 @@ describe('calculate: ULs limit servings per day', () => {
     expect(ok({ baseId: 'strong', confirmedDefaults: [], mode: 'balanced' }).maxServingsPerDay).toBe(2);
   });
   test('a UL quotient just below a whole number rounds down', () => {
-    // light: B6 1.89272 mg; UL 3 × that − 1e-9 → 2.
+    // light: B6 1.89274 mg; UL 3 × that − 1e-9 → 2.
     const b6 = mgOf(ok({ mode: 'light' }), 'vitamin_b6')!;
     expect(ok({ mode: 'light' }, withUl('vitamin_b6', 3 * b6 - 1e-9)).maxServingsPerDay).toBe(2);
   });
@@ -357,7 +356,7 @@ describe('calculate: label values are read once, from own properties (review M1)
     const r = ok({ overrides: [entry as { ingredientId: string; caffeinePercent: number }] });
     expect(reads).toBe(1);
     // The validated 99 % lies inside the sourced range, so the default mass applies (spec 12.6).
-    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(94.636, 3);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(94.637, 3);
     expect(r.labelValues).toStrictEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }]);
   });
 
@@ -446,12 +445,12 @@ describe('calculate: validates and computes one snapshot (review F2)', () => {
   });
 
   test('a non-finite amount fails closed instead of returning ok', () => {
-    // Schema-valid but extreme data: a 1.7e308 mg capsule of almost only B12 (no UL); the batch overflows to Infinity.
+    // Schema-valid but extreme data: a 1.7e308 mg capsule of almost only nicotinamide (no UL in this recipe); the batch overflows to Infinity.
     const data = structuredClone(fixtureDataset);
     data.capsules.find((c) => c.id === '00')!.fillMg = 1.7e308;
     data.bases.find((b) => b.id === 'strong')!.recipe = [
       { ingredient: 'caffeine_anhydrous', mg: 5e-324 },
-      { ingredient: 'vitamin_b12', mg: 1 },
+      { ingredient: 'nicotinamide', mg: 1 },
     ];
     expect(calculate({ ...baseInput, baseId: 'strong', confirmedDefaults: [] }, data)).toEqual({
       kind: 'invalid',
@@ -464,26 +463,26 @@ describe('calculate: batch rounding never raises a daily intake (review F1)', ()
   const binding = () => {
     const data = structuredClone(fixtureDataset);
     const recipe = data.bases.find((b) => b.id === 'easy')!.recipe;
-    recipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.954 → 2
+    recipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.956 → 2
     recipe.find((e) => e.ingredient === 'vitamin_b6')!.ulMgPerDay = 8; // 8 / 3.785 → 2
     return data;
   };
 
   test('ginseng 4:1 in a batch of 10 is floored to 0.354 g, not rounded up to 0.355 g', () => {
-    // 35.4885 mg × 10 = 354.885 mg. Daily root equivalent: 354 / 10 × 4 × 2 = 283.2 mg ≤ 300.
+    // 35.4890 mg × 10 = 354.890 mg. Daily root equivalent: 354 / 10 × 4 × 2 = 283.2 mg ≤ 300.
     const r = ok({ batchServings: 10, confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] }, binding());
     expect(r.maxServingsPerDay).toBe(2);
     expect(gramsOf(r, 'panax_ginseng')).toBe(0.354);
     expect(((gramsOf(r, 'panax_ginseng')! * 1000) / 10) * 4 * 2).toBeLessThanOrEqual(300);
   });
 
-  test('B6 in a batch of 13 is floored to the mg (3.785 × 13 = 49.21 mg → 0.049 g)', () => {
+  test('B6 in a batch of 13 is floored to the mg (3.7855 × 13 = 49.21 mg → 0.049 g)', () => {
     const r = ok({ batchServings: 13 }, binding());
     expect(gramsOf(r, 'vitamin_b6')).toBe(0.049);
     expect(((gramsOf(r, 'vitamin_b6')! * 1000) / 13) * r.maxServingsPerDay).toBeLessThanOrEqual(8);
   });
 
-  test('from 1 g up an active is floored to 0.01 g (matcha max, batch 100: 20.81989 g → 20.81 g)', () => {
-    expect(gramsOf(ok({}), 'matcha')).toBe(20.81);
+  test('from 1 g up an active is floored to 0.01 g (matcha max, batch 100: 20.82019 g → 20.82 g)', () => {
+    expect(gramsOf(ok({}), 'matcha')).toBe(20.82);
   });
 });

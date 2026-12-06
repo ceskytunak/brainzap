@@ -320,8 +320,11 @@ describe('spec 12.5 / 14: form choice and recipe ingredients', () => {
     const inModules = fixtureDataset.modules.flatMap((m) => m.ingredients.map((e) => e.ingredient));
     expect(inModules.filter((id) => inRecipe.has(id))).toEqual([]);
   });
-  test('a sub-mg recipe entry such as B12 (0.009 mg) is accepted: the v2 batch-weight rule is gone', () => {
-    expect(fixtureDataset.bases[0]!.recipe.find((e) => e.ingredient === 'vitamin_b12')?.mg).toBe(0.009);
+  test('the fixture recipe has no vitamin B12 (owner, spec 14.4) and B6 at 4 mg', () => {
+    const recipe = fixtureDataset.bases[0]!.recipe;
+    expect(recipe.some((e) => e.ingredient === 'vitamin_b12')).toBe(false);
+    expect(fixtureDataset.ingredients.some((i) => i.id === 'vitamin_b12')).toBe(false);
+    expect(recipe.find((e) => e.ingredient === 'vitamin_b6')).toEqual({ ingredient: 'vitamin_b6', mg: 4, ulMgPerDay: 12 });
     expect(() => parseDataset(raw())).not.toThrow();
   });
 });

@@ -303,15 +303,13 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         }
       }));
 
-    // WEAKENED for v3, kept until the owner decides the B12 form: a recipe entry under 1 mg per batch,
-    // such as vitamin B12 (0.0085 mg per serving), floors to 0 g. Only actives of at least 1 mg in the
-    // batch are checked here. The property above covers the safety side: no active ever rounds up.
-    test('no active of at least 1 mg in a batch rounds to 0 (review M5)', () =>
+    // Restored after B12 left the recipe (owner, spec 14.4): every recipe active is at least 1 mg in
+    // the smallest batch, so none may round to 0.
+    test('no active rounds to 0 in a batch (review M5)', () =>
       forEveryResult((input, r) => {
         const roleOf = new Map(data.ingredients.map((i) => [i.id, i.role]));
         for (const b of r.batch) {
-          const unroundedMg = r.perServing.find((a) => a.ingredientId === b.ingredientId)!.mg * input.batchServings;
-          if (roleOf.get(b.ingredientId) !== 'filler' && unroundedMg >= 1) expect(b.grams, b.ingredientId).toBeGreaterThan(0);
+          if (roleOf.get(b.ingredientId) !== 'filler') expect(b.grams, b.ingredientId).toBeGreaterThan(0);
         }
       }));
 

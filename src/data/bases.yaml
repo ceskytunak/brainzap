@@ -11,10 +11,9 @@
     - { ingredient: caffeine_anhydrous, mg: 100 }
     # EFSA/SCF UL for nicotinamide: 900 mg/day (adults).
     - { ingredient: nicotinamide, mg: 30, ulMgPerDay: 900 }
-    # Owner's 5 mg lowered to 4 mg so 3 servings stay within the EFSA 2023 UL of 12 mg/day.
+    # Pure pyridoxine. Owner's 5 mg lowered to 4 mg so 3 servings stay within the EFSA 2023 UL of 12 mg/day.
+    # Vitamin B12 is dropped (owner, 2026-12-06): 9 µg per capsule cannot be weighed at home.
     - { ingredient: vitamin_b6, mg: 4, ulMgPerDay: 12 }
-    # 9 µg; EFSA/SCF set no UL for vitamin B12.
-    - { ingredient: vitamin_b12, mg: 0.009 }
   status: draft
   sources:
     - title: "BrainZap research: owner's reference recipe (2026-12-06), one size 00 capsule at most 3× a day"
