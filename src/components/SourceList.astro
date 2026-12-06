@@ -1,0 +1,16 @@
+---
+import type { Source } from '../data/schema';
+interface Props { sources: Source[] }
+const { sources } = Astro.props;
+const date = new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'medium' });
+---
+{sources.length > 0 && (
+  <section>
+    <h2>Zdroje</h2>
+    <ol>
+      {sources.map((s) => (
+        <li><a href={s.url}>{s.title}</a> ({s.publisher}, citováno {date.format(new Date(s.accessed))})</li>
+      ))}
+    </ol>
+  </section>
+)}

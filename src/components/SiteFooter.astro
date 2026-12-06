@@ -1,0 +1,9 @@
+---
+import { DEFAULT_LOCALE } from '../i18n/config';
+import { t } from '../i18n/ui';
+const locale = DEFAULT_LOCALE;
+---
+<footer class="site-footer">
+  <p>{t(locale, 'footer.disclaimer')} <a href="/bezpecnost">{t(locale, 'nav.safety')}</a></p>
+  <p>{t(locale, 'footer.license')} <a href="https://github.com/ceskytunak/brainzap">GitHub</a></p>
+</footer>
