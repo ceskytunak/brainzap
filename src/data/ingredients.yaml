@@ -1,0 +1,13 @@
+- id: caffeine_anhydrous
+  name: { cs: Kofein bezvodý }
+  role: caffeine_source
+  caffeineMgPerG: { min: 985, max: 1015 }
+  bulkDensityGPerMl: 0.4
+  status: draft
+  sources: []
+- id: beetroot
+  name: { cs: Červená řepa }
+  role: filler
+  bulkDensityGPerMl: 0.55
+  status: draft
+  sources: []
