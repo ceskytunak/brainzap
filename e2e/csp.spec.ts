@@ -36,14 +36,15 @@ function policy(): string {
   ].join('; ');
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
   const csp = policy();
+  const origin = new URL(baseURL ?? 'http://localhost:4322').origin;
   await page.addInitScript(() => {
     const w = window as unknown as { __v: string[] };
     w.__v = [];
     document.addEventListener('securitypolicyviolation', (e) => w.__v.push(`${e.violatedDirective} ${e.blockedURI}`));
   });
-  await page.route('http://localhost:4321/**', (route) => {
+  await page.route(`${origin}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     const file = extname(path) ? path : join(path, 'index.html');
     try {
@@ -58,8 +59,29 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const violations = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => (window as unknown as { __v: string[] }).__v);
+type Page = import('@playwright/test').Page;
+
+/**
+ * Positive control: an injected inline script must be blocked. This proves the
+ * policy is really in force. The canary's own violation is removed from the
+ * returned list, so what remains is the page's own violations.
+ */
+async function violations(page: Page): Promise<string[]> {
+  const before = await page.evaluate(() => (window as unknown as { __v: string[] }).__v.length);
+  await page.evaluate(() => {
+    const s = document.createElement('script');
+    s.textContent = 'window.__ran = 1';
+    document.head.append(s);
+  });
+  const { ran, all } = await page.evaluate(() => ({
+    ran: (window as unknown as { __ran?: number }).__ran,
+    all: (window as unknown as { __v: string[] }).__v,
+  }));
+  expect(ran, 'inline canary script must not run').toBeUndefined();
+  const canary = all.slice(before);
+  expect(canary.some((v) => v.startsWith('script-src')), 'canary must raise a script-src violation').toBe(true);
+  return all.slice(0, before);
+}
 
 test('a full calculation works under the production CSP with no violations', async ({ page }) => {
   await page.goto('/michacka');
