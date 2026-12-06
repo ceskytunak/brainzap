@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react';
-import { SCREENING_FLAGS, type Dataset, type ScreeningFlag } from '../../data/schema';
+import { SCREENING_FLAGS } from '../../data/constants';
+import type { Dataset, ScreeningFlag } from '../../data/schema';
 import { LOCALE_TAGS, type Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
 import {

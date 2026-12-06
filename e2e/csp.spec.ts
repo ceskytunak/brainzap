@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { collectHashes } from '../scripts/csp-hashes.mjs';
@@ -8,30 +8,47 @@ const types: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
 };
 
-function policy(withHashes: boolean): string {
-  const h = collectHashes(dist);
-  const s = withHashes ? ` ${h.script.join(' ')}` : '';
-  const c = withHashes ? ` ${h.style.join(' ')}` : '';
-  return `default-src 'self'; script-src 'self'${s}; style-src 'self'${c}; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`;
+/** URL paths of every built HTML page, derived from dist. */
+function pagePaths(dir = dist): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) return pagePaths(full);
+    if (!e.name.endsWith('.html')) return [];
+    const rel = full.slice(dist.length).replace(/\\/g, '/').replace(/index\.html$/, '').replace(/\/$/, '');
+    return [rel === '' ? '/' : rel];
+  });
 }
 
-test('the island hydrates under a strict CSP with no violations', async ({ page }) => {
-  const violations: string[] = [];
-  page.on('console', (m) => {
-    if (m.text().includes('Content Security Policy')) violations.push(m.text());
-  });
-  page.on('pageerror', (e) => {
-    if (e.message.includes('Content Security Policy')) violations.push(e.message);
-  });
+/** The planned production policy, with hashes computed from the built dist. */
+function policy(): string {
+  const h = collectHashes(dist);
+  return [
+    "default-src 'none'",
+    `script-src 'self' ${h.script.join(' ')}`,
+    `style-src 'self' ${h.style.join(' ')}`,
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "manifest-src 'self'",
+  ].join('; ');
+}
 
-  const csp = policy(process.env.CSP_OMIT_HASHES !== '1');
+test.beforeEach(async ({ page }) => {
+  const csp = policy();
+  await page.addInitScript(() => {
+    const w = window as unknown as { __v: string[] };
+    w.__v = [];
+    document.addEventListener('securitypolicyviolation', (e) => w.__v.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
   await page.route('http://localhost:4321/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const file = extname(path) ? path : join(path, 'index.html');
     try {
-      const body = readFileSync(join(dist, file));
       return route.fulfill({
-        body,
+        body: readFileSync(join(dist, file)),
         contentType: types[extname(file)] ?? 'application/octet-stream',
         headers: { 'content-security-policy': csp },
       });
@@ -39,9 +56,26 @@ test('the island hydrates under a strict CSP with no violations', async ({ page 
       return route.fulfill({ status: 404, body: 'not found' });
     }
   });
+});
 
+const violations = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => (window as unknown as { __v: string[] }).__v);
+
+test('a full calculation works under the production CSP with no violations', async ({ page }) => {
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
-  await expect(page.getByLabel('Hmotnost (kg)')).toBeVisible();
-  expect(violations).toEqual([]);
+  await page.getByLabel('Hmotnost (kg)').fill('70');
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+});
+
+test('every built page loads without CSP violations', async ({ page }) => {
+  const paths = pagePaths();
+  expect(paths.length).toBeGreaterThan(1);
+  for (const path of paths) {
+    await page.goto(path);
+    await page.waitForLoadState('load');
+    expect(await violations(page), path).toEqual([]);
+  }
 });

@@ -15,12 +15,22 @@ export function extractInline(html) {
   const scripts = [];
   const styles = [];
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (!/\bsrc\s*=/i.test(m[1]) && m[2] !== '') scripts.push(m[2]);
+    if (!/(?:^|\s)src\s*=/i.test(m[1]) && m[2] !== '') scripts.push(m[2]);
   }
   for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
     if (m[1] !== '') styles.push(m[1]);
   }
   return { scripts, styles };
+}
+
+/** Inline attribute code (style=, on*=, javascript:) that hashes cannot cover. Returns the matches. */
+export function findInlineAttributes(html) {
+  const found = [];
+  for (const tag of html.matchAll(/<[a-zA-Z][^>]*>/g)) {
+    const m = tag[0].match(/\sstyle\s*=|\son[a-z]+\s*=|javascript:/i);
+    if (m) found.push(`${m[0].trim()} in ${tag[0].slice(0, 80)}`);
+  }
+  return found;
 }
 
 function htmlFiles(dir) {
@@ -64,20 +74,29 @@ function main() {
     process.exit(1);
   }
   const hashes = collectHashes(dist);
+  let failed = false;
+  for (const file of htmlFiles(dist)) {
+    for (const hit of findInlineAttributes(readFileSync(file, 'utf8'))) {
+      console.error(`${file}: inline attribute code is not allowed under the CSP: ${hit}`);
+      failed = true;
+    }
+  }
   const scriptSrc = `script-src 'self' ${hashes.script.join(' ')}`;
   const styleSrc = `style-src 'self' ${hashes.style.join(' ')}`;
   console.log(scriptSrc);
   console.log(styleSrc);
 
   const i = process.argv.indexOf('--check');
-  if (i === -1) return;
+  if (i === -1) {
+    if (failed) process.exit(1);
+    return;
+  }
   const file = process.argv[i + 1];
   const values = findCspValues(JSON.parse(readFileSync(file, 'utf8')));
   if (values.length === 0) {
     console.error(`${file}: no Content-Security-Policy header found.`);
     process.exit(1);
   }
-  let failed = false;
   for (const policy of values) {
     if (policy.includes('unsafe-inline')) {
       console.error(`${file}: CSP contains 'unsafe-inline'.`);
@@ -90,6 +109,8 @@ function main() {
         console.error(`${file}: ${name} is missing ${missing.join(' ')}`);
         failed = true;
       }
+      const stale = present.filter((h) => h.startsWith("'sha256-") && !list.includes(h));
+      if (stale.length > 0) console.warn(`${file}: warning: ${name} has stale hashes ${stale.join(' ')}`);
     }
   }
   if (failed) {

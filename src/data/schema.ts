@@ -6,12 +6,9 @@ import { z } from 'zod';
  * reaches a page or a dose.
  */
 
-export const SCREENING_FLAGS = [
-  'pregnancy_or_breastfeeding',
-  'under_18',
-  'heart_or_blood_pressure',
-  'medication',
-] as const;
+import { SCREENING_FLAGS } from './constants';
+
+export { SCREENING_FLAGS };
 export const screeningFlagSchema = z.enum(SCREENING_FLAGS);
 export type ScreeningFlag = z.infer<typeof screeningFlagSchema>;
 

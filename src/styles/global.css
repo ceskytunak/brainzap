@@ -14,7 +14,8 @@
   background: var(--bz-paper);
 }
 * { box-sizing: border-box; }
-:focus-visible { outline: 3px solid var(--bz-zap); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--bz-ink); outline-offset: 2px; }
+.site-header :focus-visible, .skip-link:focus-visible { outline-color: var(--bz-zap); }
 .skip-link { position: absolute; left: 0.5rem; top: 0.5rem; padding: 0.5rem 1rem; background: var(--bz-ink); color: var(--bz-paper); transform: translateY(-200%); }
 .skip-link:focus { transform: none; z-index: 10; }
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
