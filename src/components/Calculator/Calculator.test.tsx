@@ -278,3 +278,14 @@ describe('placeholders', () => {
     expect(() => t('cs', 'calc.weight.hint')).toThrow(/placeholder/i);
   });
 });
+
+describe('fill weight per capsule', () => {
+  test('80 kg balanced shows the per-capsule sum rounded to whole mg', () => {
+    const outcome = calculate(baseInput, fixtureDataset);
+    if (outcome.kind !== 'ok') throw new Error('expected ok outcome');
+    const sum = outcome.result.perCapsule.reduce((s, a) => s + a.mg, 0);
+    const expected = t('cs', 'calc.result.fillPerCapsule', { mg: new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(sum) });
+    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    expect(screen.getByText(expected)).toBeTruthy();
+  });
+});

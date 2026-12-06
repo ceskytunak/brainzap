@@ -26,6 +26,7 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
   const warningId = `${idPrefix}-max-warning`;
   const mg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 1 });
   const weight = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
+  const wholeMg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 0 });
   const grams = new Intl.NumberFormat(LOCALE_TAGS[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const nameOf = (id: string) => dataset.ingredients.find((i) => i.id === id)?.name[locale] ?? id;
@@ -111,6 +112,9 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
               ))}
             </tbody>
           </table>
+          <p className="calc-fill-weight">
+            {t(locale, 'calc.result.fillPerCapsule', { mg: wholeMg.format(r.perCapsule.reduce((sum, a) => sum + a.mg, 0)) })}
+          </p>
           <h3>{t(locale, 'calc.result.batch')} ({t(locale, 'calc.result.batchCapsules', { n: r.batchCapsules })})</h3>
           <table>
             <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amountG')}</th></tr></thead>

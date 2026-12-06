@@ -73,6 +73,7 @@ const cs = {
   'calc.result.capsules': 'Kapslí na dávku',
   'calc.result.maxPerDay': 'Nejvýše dávek denně',
   'calc.result.perCapsule': 'Složení jedné kapsle',
+  'calc.result.fillPerCapsule': 'Hmotnost náplně jedné kapsle: {mg} mg',
   'calc.result.batch': 'Navážka pro celou šarži',
   'calc.result.ingredient': 'Ingredience',
   'calc.result.amountMg': 'mg',
