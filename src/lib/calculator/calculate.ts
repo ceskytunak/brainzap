@@ -55,6 +55,12 @@ const roundTo2 = (value: number) => Math.round(value * 100) / 100;
 /** Strongest first: the order in which a reduced result looks for the mode to suggest. */
 const MODES_STRONGEST_FIRST: readonly Mode[] = ['max', 'balanced', 'light'];
 
+/**
+ * Fail closed on data the calculator cannot trust: the user sees an input error instead of a recipe,
+ * and the island never crashes on a throw (review I2). Validation and the schema should make it unreachable.
+ */
+const failClosed = (): CalculatorOutcome => ({ kind: 'invalid', errors: [{ field: 'overrides', code: 'out_of_range' }] });
+
 export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorOutcome {
   // 0. Read the input exactly once. Everything below, validation included, sees only this
   //    snapshot, so a getter, a species subclass or an own method cannot make the validated
@@ -143,7 +149,7 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
     activeFraction *= 1 - 1e-15;
     serving = servingAt(activeFraction);
   }
-  if (serving.caffeineMax > singleDoseLimitMg) throw new Error('caffeine cap not met: invalid data');
+  if (!(serving.caffeineMax <= singleDoseLimitMg)) return failClosed();
   const reduced = activeFraction < requestedFraction;
   const reductionReasons: ReductionReason[] = [];
   if (reduced && capLimit <= fillLimit) reductionReasons.push('caffeine_cap');
@@ -152,7 +158,7 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
 
   const { lines, caffeineMax } = serving;
   let { caffeineMin } = serving;
-  if (caffeineMin > caffeineMax * (1 + 1e-12)) throw new Error('caffeine min exceeds max: invalid data');
+  if (caffeineMin > caffeineMax * (1 + 1e-12)) return failClosed();
   caffeineMin = Math.min(caffeineMin, caffeineMax);
 
   // 5. Beetroot fills the rest; never negative (float noise of the exact fill only).
@@ -195,7 +201,7 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
     ...batch.map((b) => b.grams),
     ...recipeActives.flatMap((f) => [f.mg, f.rootEquivalentMg, f.extractRatio]),
   ];
-  if (!amounts.every(Number.isFinite)) return { kind: 'invalid', errors: [{ field: 'overrides', code: 'out_of_range' }] };
+  if (!amounts.every(Number.isFinite)) return failClosed();
 
   const warnings: Warning[] = [];
   if (input.mode === 'max') warnings.push('max_mode');

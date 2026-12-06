@@ -387,10 +387,30 @@ describe('calculate: exact caps', () => {
     expect(reduced).toBeGreaterThan(100);
   });
 
-  test('inverted caffeine content data (min > max) throws instead of hiding the error', () => {
+  // Review I2: a throw here would crash the island. Both data faults fail closed instead, as an input
+  // error the outcome view renders, the same outcome as the non-finite guard.
+  test('inverted caffeine content data (min > max) fails closed without throwing', () => {
     const data = structuredClone(fixtureDataset);
     data.ingredients.find((i) => i.id === 'matcha')!.caffeineMgPerG = { min: 500, max: 35 }; // bypasses the schema
-    expect(() => calculate({ ...baseInput, mode: 'light' }, data)).toThrow('caffeine min exceeds max: invalid data');
+    expect(calculate({ ...baseInput, mode: 'light' }, data)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
+    });
+  });
+
+  test('a caffeine cap the reduction cannot meet fails closed without throwing', () => {
+    // Inconsistent data: the anhydrous caffeine maximum doubles on every read, so each recomputed
+    // serving has more caffeine than the one the fraction was reduced for, and the cap never holds.
+    const data = structuredClone(fixtureDataset);
+    let reads = 0;
+    const content = { min: 985 } as { min: number; max: number };
+    Object.defineProperty(content, 'max', { get: () => 1015 * 2 ** reads++, enumerable: true });
+    data.ingredients.find((i) => i.id === 'caffeine_anhydrous')!.caffeineMgPerG = content; // bypasses the schema
+    expect(calculate({ ...baseInput, weightKg: 40, tolerance: 'low' }, data)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
+    });
+    expect(reads).toBeGreaterThan(2);
   });
 });
 
