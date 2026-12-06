@@ -124,3 +124,30 @@
 - [ ] Run `npm run verify` and `npm run test:e2e`. Check that `BRAINZAP_REQUIRE_APPROVED=1 npm run build` exits 1.
 - [ ] Final review by the most capable model.
 - [ ] Push and open a PR against `main`.
+
+
+---
+
+## Amendment (2026-12-06, owner): automatic continuous reduction
+
+This replaces the outcomes `mode_too_strong` and `unfeasible/capsule_overflow`. Spec §14.3 is updated.
+
+- `f = min(MODE_ACTIVE_FRACTION[mode], fillMg / M1, cap / C1)`, where:
+  - M1 is the total active mass at f = 1 with the effective label values;
+  - C1 is caffeine max at f = 1;
+  - `cap = min(200, 3 × tol × kg)`.
+- Every active mass and dose is the f = 1 value × f, and filler = fillMg − f·M1.
+- The result gains `activeFraction`, `requestedFraction` and `reductionReasons: ('caffeine_cap' | 'capsule_fill')[]`, plus a warning `fraction_reduced`. When reduced, it also reports `suggestedMode`: the strongest predefined mode whose fraction ≤ f, or null.
+- Pinned examples:
+  - Default forms, 80 kg, normal, max → no reduction (the §14.4 table).
+  - Default forms, 50 kg, low tolerance, max: cap = 105 mg, f = 105 / 114.222 = 0.91926. Caffeine max = 105.000 mg; filler = 600 × (1 − 0.91926) = 48.44 mg; reason caffeine_cap; suggestedMode balanced.
+  - Caffeine label value 95 %, 80 kg, normal, max:
+    - M1 = 600 − 94.637 + 94.637 × 1.015 / 0.95 = 606.475;
+    - f = 600 / 606.475 = 0.98932;
+    - anhydrous mass = 101.112 × f = 100.032; filler 0; reason capsule_fill;
+    - caffeine max = f × (C1 at 95 %), where C1 = 94.637 × 1.015 [unchanged caffeine] + matcha + guarana = 114.222, so ≈ 113.002.
+- Properties:
+  - f ≤ the requested fraction;
+  - f is maximal: f + 1e-6 would violate a cap or the fill unless f equals the requested fraction;
+  - every cap holds;
+  - filler ≥ 0.

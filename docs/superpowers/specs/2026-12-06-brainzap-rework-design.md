@@ -514,7 +514,11 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
 
 ### 14.3 Hmotnost a snášenlivost: bezpečnostní kontrola
 - Kofein v dávce (horní mez) musí být ≤ 200 mg a ≤ 3 mg/kg × faktor snášenlivosti (běžná 1,0, nízká 0,7).
-- Zvolený režim, který limit překročí, se nespočítá. Výsledek nabídne nejsilnější režim, který vyhoví. Pokud nevyhoví žádný, výsledek je zablokovaný.
+- **Automatické snížení (vlastník, 2026-12-06).** Když zvolený režim překročí limit kofeinu nebo se směs nevejde do kapsle (např. u kofeinu s nižší čistotou podle obalu), kalkulačka nekončí chybou. Plynule sníží podíl účinné směsi na největší hodnotu, která všechno splní:
+  `f = min(podíl režimu, fillMg / M₁, limit / C₁)`. Zde M₁ je hmotnost účinné směsi a C₁ horní mez kofeinu při podílu 1 (se zadanými údaji z obalu) a limit = min(200, 3 × faktor snášenlivosti × kg).
+  - Zbytek kapsle doplní řepa. Hmotnosti i dávky se mění lineárně s f.
+  - Výsledek i štítek uvedou: „Upraveno: X % účinné směsi místo Y % (důvod: limit kofeinu na hmotnost / objem kapsle).“ Výsledek nabídne i nejbližší slabší režim, pokud existuje.
+  - Při minimální hmotnosti 40 kg je vždy f > 0, takže výsledek se vždy spočítá.
 - Pod 60 kg kalkulačka doporučí light. Jde jen o upozornění, výpočet nezablokuje.
 - Počet dávek denně je `min(3, ⌊400 / kofein na dávku⌋, ⌊UL / dávka⌋ pro každou složku s limitem)`.
   - Ženšen: UL 2000 mg kořene.
