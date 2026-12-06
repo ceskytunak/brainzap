@@ -45,7 +45,7 @@ const cs = {
   'calc.blocked.generic':
     'Zadání se nepodařilo bezpečně ověřit, proto směs nespočítáme. Obnovte prosím stránku a zkuste to znovu.',
   'calc.unfeasible.too_many_capsules.noModules':
-    'Směs se nevejde do {max} kapslí na dávku. Zkuste menší dávku (nižší režim) nebo větší kapsli.',
+    'Směs se nevejde do {max} kapslí na dávku. Zkuste nižší režim.',
   'calc.warning.lead': 'Upozornění:',
   'calc.unfeasible.title': 'Směs nelze sestavit',
   'calc.unfeasible.capsule_hint': 'Větší kapsle (00) pojme víc.',

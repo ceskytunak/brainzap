@@ -22,6 +22,7 @@ interface Props {
 
 export default function CalculatorOutcomeView({ outcome, dataset, locale, input, idPrefix }: Props) {
   const headingId = `${idPrefix}-heading`;
+  const reasonId = `${idPrefix}-blocked-reason`;
   const warningId = `${idPrefix}-max-warning`;
   const mg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 1 });
   const weight = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
@@ -33,8 +34,8 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
     case 'blocked':
       return (
         <section aria-labelledby={headingId} className="calc-blocked">
-          <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.blocked.title')}</h2>
-          <p>{t(locale, outcome.flags.length > 0 ? 'calc.blocked.text' : 'calc.blocked.generic')}</p>
+          <h2 id={headingId} tabIndex={-1} aria-describedby={reasonId}>{t(locale, 'calc.blocked.title')}</h2>
+          <p id={reasonId}>{t(locale, outcome.flags.length > 0 ? 'calc.blocked.text' : 'calc.blocked.generic')}</p>
           {outcome.flags.length > 0 && (
             <ul>{outcome.flags.map((flag) => <li key={flag}>{t(locale, `calc.screening.${flag}`)}</li>)}</ul>
           )}

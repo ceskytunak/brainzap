@@ -210,6 +210,14 @@ describe('CalculatorOutcomeView', () => {
     expect(screen.queryByRole('list')).toBeNull();
   });
 
+  test.each([
+    [['under_18'] as const, /může být kofein i další složky/],
+    [[] as const, /Zadání se nepodařilo bezpečně ověřit/],
+  ])('the blocked heading is described by the reason (%j)', (flags, reason) => {
+    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [...flags] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    expect(screen.getByRole('heading', { level: 2, description: reason })).toBeTruthy();
+  });
+
   test('every outcome starts with a focusable h2', () => {
     render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByRole('heading', { level: 2 }).getAttribute('tabindex')).toBe('-1');
@@ -229,9 +237,17 @@ describe('unfeasible advice', () => {
   test('without modules it does not mention removing a module', () => {
     view({ ...baseInput, moduleIds: [], capsuleSize: '0' });
     const text = screen.getByRole('heading').parentElement?.textContent ?? '';
-    expect(text).toContain('Zkuste menší dávku');
+    expect(text).toContain('Zkuste nižší režim.');
     expect(text).not.toContain('modul');
-    expect(text).toContain('Větší kapsle (00) pojme víc.');
+    expect(text.match(/Větší kapsle \(00\)/g)).toHaveLength(1);
+    expect(text).not.toContain('větší kapsli');
+  });
+
+  test('with the 00 capsule there is no larger-capsule advice at all', () => {
+    view({ ...baseInput, moduleIds: [], capsuleSize: '00' });
+    const text = screen.getByRole('heading').parentElement?.textContent ?? '';
+    expect(text).not.toMatch(/větší kapsl/i);
+    expect(text).not.toContain('Větší kapsle');
   });
 });
 
