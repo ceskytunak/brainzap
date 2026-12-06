@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test } from 'vitest';
-import { calculate, type CalculatorInput, type CalculatorOutcome } from '../../lib/calculator';
+import { calculate, type CalculatorInput, type CalculatorOutcome, type InputError } from '../../lib/calculator';
 import { fixtureDataset } from '../../lib/calculator/__fixtures__/dataset';
 import Calculator from './Calculator';
 import { t } from '../../i18n/ui';
@@ -230,7 +230,7 @@ describe('unfeasible advice', () => {
     render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
 
   test('with modules it suggests removing one', () => {
-    view({ ...baseInput, moduleIds: ['ginseng'] });
+    view({ ...baseInput, moduleIds: ['bacopa'] });
     expect(screen.getByText(/Odeberte některý modul/)).toBeTruthy();
   });
 
@@ -258,7 +258,7 @@ describe('placeholders', () => {
     const outcomes: [CalculatorOutcome, CalculatorInput][] = [
       [calculate(okInput, fixtureDataset), okInput],
       [calculate(maxInput, fixtureDataset), maxInput],
-      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['ginseng'] }],
+      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['bacopa'] }],
       [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, baseInput],
       [{ kind: 'unfeasible', reason: 'daily_limit_below_one' }, baseInput],
       [{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }, { field: 'batchServings', code: 'not_integer' }] }, baseInput],
@@ -287,5 +287,339 @@ describe('fill weight per capsule', () => {
     const expected = t('cs', 'calc.result.fillPerCapsule', { mg: new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(sum) });
     render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByText(expected)).toBeTruthy();
+  });
+});
+
+test('the ulcer / hyperthyroidism question blocks the result', async () => {
+  await acknowledge();
+  await userEvent.click(screen.getByRole('checkbox', { name: /vředovou chorobu žaludku nebo dvanáctníku/ }));
+  await fillWeightAndSubmit('80');
+  expect(screen.getByRole('heading', { name: 'Směs vám nemůžeme spočítat' })).toBeTruthy();
+  expect(screen.queryByText('Vaše směs')).toBeNull();
+});
+
+describe('form choice and label values (spec 12.2, 12.5)', () => {
+  const POWDER = 'Mletý sušený kořen – na obalu není slovo „extrakt“ ani poměr (např. 4:1)';
+  const EXTRACT = 'Extrakt – na obalu je poměr, např. 4:1';
+  const UNKNOWN = 'Extrakt bez uvedeného poměru';
+  const caffeineField = () => screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/) as HTMLInputElement;
+  const ratioField = () => screen.getByLabelText(/Ženšen: poměr extraktu/) as HTMLInputElement;
+  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Spočítat směs' }));
+
+  async function openWith(baseName: string) {
+    await acknowledge();
+    await userEvent.selectOptions(screen.getByLabelText('Základ'), baseName);
+    await userEvent.type(screen.getByLabelText('Hmotnost (kg)'), '80');
+  }
+
+  test('a required ingredient gets a radio group outside the optional details, with nothing preselected', async () => {
+    await openWith('Se ženšenem');
+    const group = screen.getByRole('group', { name: 'Ženšen: jakou formu máte?' });
+    expect(group.closest('details')).toBeNull();
+    const powder = screen.getByRole('radio', { name: POWDER }) as HTMLInputElement;
+    const extract = screen.getByRole('radio', { name: EXTRACT }) as HTMLInputElement;
+    const unknown = screen.getByRole('radio', { name: UNKNOWN }) as HTMLInputElement;
+    expect(screen.getAllByRole('radio', { name: /./ }).filter((r) => group.contains(r))).toHaveLength(3);
+    expect(powder.checked).toBe(false);
+    expect(extract.checked).toBe(false);
+    expect(unknown.checked).toBe(false);
+    expect(powder.required).toBe(true);
+    expect(screen.queryByLabelText(/Ženšen: poměr extraktu/)).toBeNull();
+    await userEvent.click(extract);
+    expect(ratioField().closest('details')).toBeNull();
+    expect(group.contains(ratioField())).toBe(true);
+  });
+
+  test('the optional details offer only the chosen base’s other overridable ingredients', async () => {
+    await openWith('Se ženšenem');
+    const details = caffeineField().closest('details') as HTMLDetailsElement;
+    expect(details).toBeTruthy();
+    expect(details.querySelector('summary')?.textContent).toBe('Údaje z obalu (nepovinné)');
+    expect(screen.queryByLabelText(/Guarana: obsah kofeinu/)).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Základ'), 'Easy');
+    expect(screen.getByLabelText(/Guarana: obsah kofeinu v %/)).toBeTruthy();
+    expect(screen.queryByRole('group', { name: /jakou formu máte/ })).toBeNull();
+  });
+
+  test('without a form choice the result is not computed and the group is flagged', async () => {
+    await openWith('Se ženšenem');
+    await submit();
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+    const message = screen.getByText('Ženšen: vyberte, jakou formu máte.');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Zkontrolujte prosím zadání' }));
+    for (const name of [POWDER, EXTRACT, UNKNOWN]) {
+      const radio = screen.getByRole('radio', { name });
+      expect(radio.getAttribute('aria-invalid')).toBe('true');
+      expect((radio.getAttribute('aria-describedby') ?? '').split(' ')).toContain(message.id);
+    }
+    expect(caffeineField().getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByLabelText('Hmotnost (kg)').getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('choosing an extract without a stated ratio refuses the calculation and says why (spec 12.6)', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: UNKNOWN }));
+    expect(screen.queryByLabelText(/Ženšen: poměr extraktu/)).toBeNull();
+    await submit();
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+    const message = screen.getByText(
+      'Ženšen: extrakt bez uvedeného poměru nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
+    );
+    for (const name of [POWDER, EXTRACT, UNKNOWN]) {
+      const radio = screen.getByRole('radio', { name });
+      expect(radio.getAttribute('aria-invalid')).toBe('true');
+      expect((radio.getAttribute('aria-describedby') ?? '').split(' ')).toContain(message.id);
+    }
+  });
+
+  test('choosing the extract reveals the ratio field and computes with it', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(ratioField(), '4');
+    await submit();
+    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+  });
+
+  test('choosing the powder computes, lists the fixed active and echoes no label values', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await submit();
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
+  });
+
+  test('label values are used and echoed, with the accuracy note', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(ratioField(), '4');
+    await userEvent.type(caffeineField(), '99,7');
+    await submit();
+    expect(screen.getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
+    expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
+    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    // 99.7 % lies inside the sourced 98.5–101.5 %, so the default maximum applies (spec 12.6):
+    // 140 / 1015 g × 985 mg/g = 135.86 mg → "135,9–140 mg".
+    expect(screen.getByText('135,9–140 mg')).toBeTruthy();
+  });
+
+  test('the caffeine label shows the default content at most 100 % (spec 12.6)', async () => {
+    await openWith('Se ženšenem');
+    expect(caffeineField().closest('label')!.textContent).toBe(
+      'Kofein bezvodý: obsah kofeinu v % (výchozí 98,5–100 %, povoleno 90–100 %)',
+    );
+  });
+
+  test('a label value outside the sourced range is exact and collapses the range', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await userEvent.type(caffeineField(), '95');
+    await submit();
+    expect(screen.getByText('140–140 mg')).toBeTruthy();
+  });
+
+  test('an extract without a ratio is explained on the ratio field', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await submit();
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+    const message = screen.getByText(/Ženšen: poměr extraktu musí být číslo od 1 do 7\./);
+    expect(ratioField().getAttribute('aria-invalid')).toBe('true');
+    expect((ratioField().getAttribute('aria-describedby') ?? '').split(' ')).toContain(message.id);
+    expect(screen.getByRole('radio', { name: EXTRACT }).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test.each(['120', '99%', '99,7,1'])('caffeine label value "%s" is explained for that ingredient, not computed', async (value) => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await userEvent.type(caffeineField(), value);
+    await submit();
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+    const message = screen.getByText('Kofein bezvodý: obsah kofeinu musí být číslo od 90 do 100 %.');
+    expect(caffeineField().getAttribute('aria-invalid')).toBe('true');
+    expect((caffeineField().getAttribute('aria-describedby') ?? '').split(' ')).toContain(message.id);
+    expect((caffeineField().closest('details') as HTMLDetailsElement).open).toBe(true);
+    expect(screen.getByRole('radio', { name: POWDER }).getAttribute('aria-invalid')).toBeNull();
+  });
+
+  test('the optional details reopen on every submit that flags one of their fields (review M1)', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await userEvent.type(caffeineField(), '120');
+    await submit();
+    const details = caffeineField().closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    await userEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(false);
+    await submit(); // without editing anything
+    expect(screen.getByText('Kofein bezvodý: obsah kofeinu musí být číslo od 90 do 100 %.')).toBeTruthy();
+    expect(details.open).toBe(true);
+  });
+
+  test('a ratio typed for the extract is not used after switching back to the root powder (review M7)', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(ratioField(), '4');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await submit();
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
+    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+  });
+
+  test('changing the base clears label values and form choices', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(ratioField(), '4');
+    await userEvent.type(caffeineField(), '95');
+    await userEvent.selectOptions(screen.getByLabelText('Základ'), 'Easy');
+    expect(caffeineField().value).toBe('');
+    await userEvent.selectOptions(screen.getByLabelText('Základ'), 'Se ženšenem');
+    expect((screen.getByRole('radio', { name: EXTRACT }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole('radio', { name: POWDER }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByLabelText(/Ženšen: poměr extraktu/)).toBeNull();
+    expect(caffeineField().value).toBe('');
+  });
+
+  test('changing the form choice after a result clears the result', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await submit();
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+  });
+});
+
+describe('ingredient errors in the outcome view', () => {
+  const view = (errors: InputError[]) =>
+    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+
+  test('each error names its ingredient and gets its own id', () => {
+    view([
+      { field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' },
+      { field: 'overrides', code: 'out_of_range', ingredientId: 'guarana' },
+      { field: 'overrides', code: 'not_overridable', ingredientId: 'matcha' },
+    ]);
+    const items = screen.getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Ženšen: vyberte, jakou formu máte.',
+      'Guarana: obsah kofeinu musí být číslo od 1 do 50 %.',
+      'Matcha: tento údaj z obalu nelze použít. Obnovte prosím stránku.',
+    ]);
+    expect(new Set(items.map((li) => li.id)).size).toBe(3);
+  });
+
+  test('an override error without an ingredient falls back to the generic message', () => {
+    view([{ field: 'overrides', code: 'not_overridable' }]);
+    expect(screen.getByText('Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.')).toBeTruthy();
+  });
+
+  test('no ingredient outcome leaves an unreplaced placeholder', () => {
+    const input: CalculatorInput = {
+      ...baseInput,
+      baseId: 'with_ginseng',
+      overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }, { ingredientId: 'panax_ginseng', extractRatio: 2 }],
+    };
+    const outcome = calculate(input, fixtureDataset);
+    expect(outcome.kind).toBe('ok');
+    const { container, unmount } = render(
+      <CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />,
+    );
+    expect(container.textContent).toContain('Ženšen: 200 mg na dávku, odpovídá 400 mg sušeného kořene.');
+    expect(container.textContent).not.toContain('{');
+    unmount();
+    view([
+      { field: 'overrides', code: 'duplicate', ingredientId: 'panax_ginseng' },
+      { field: 'confirmedDefaults', code: 'not_overridable', ingredientId: 'panax_ginseng' },
+      { field: 'confirmedDefaults', code: 'not_overridable' },
+    ]);
+    expect(document.body.textContent).not.toContain('{');
+  });
+});
+
+describe('conflicting form choice (review F3)', () => {
+  test('the outcome view names the ingredient and asks for one form', () => {
+    render(
+      <CalculatorOutcomeView
+        outcome={{ kind: 'invalid', errors: [{ field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' }] }}
+        dataset={fixtureDataset}
+        locale="cs"
+        input={baseInput}
+        idPrefix="t"
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('Ženšen: zvolte buď prášek, nebo extrakt, ne obojí.');
+  });
+});
+
+describe('batch amounts below 1 g (review F1)', () => {
+  test('are shown in whole mg; amounts from 1 g up stay in g with two decimals', () => {
+    // easy + B vitamins, batch 60: B6 1.4 mg × 60 = 84 mg = 0.084 g; caffeine 124.1379 mg × 60 = 7.448 g → 7.44 g.
+    const input: CalculatorInput = { ...baseInput, moduleIds: ['b_vitamins'] };
+    const outcome = calculate(input, fixtureDataset);
+    expect(outcome.kind).toBe('ok');
+    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
+    const row = (name: string) => screen.getAllByRole('row').filter((tr) => tr.textContent?.startsWith(name)).at(-1)!;
+    expect(row('Vitamin B6').lastElementChild?.textContent).toBe('84 mg');
+    expect(row('Kofein bezvodý').lastElementChild?.textContent).toBe('7,44 g');
+  });
+});
+
+test('the ratio label shows no default, since it appears only for the extract (review F8)', async () => {
+  await acknowledge();
+  await userEvent.selectOptions(screen.getByLabelText('Základ'), 'Se ženšenem');
+  await userEvent.click(screen.getByRole('radio', { name: 'Extrakt – na obalu je poměr, např. 4:1' }));
+  const label = screen.getByLabelText(/Ženšen: poměr extraktu/).closest('label')!;
+  expect(label.textContent).toBe('Ženšen: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno 1–7)');
+});
+
+describe('form choice for a caffeine source (spec 12.6)', () => {
+  const data = structuredClone(fixtureDataset);
+  data.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = true;
+  const POWDER = 'Prášek s běžným obsahem kofeinu – na obalu není uveden jiný obsah';
+  const EXTRACT = 'Extrakt – na obalu je obsah kofeinu v %';
+  const UNKNOWN = 'Extrakt bez uvedeného obsahu';
+
+  async function open() {
+    render(<Calculator dataset={data} locale="cs" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
+    await userEvent.type(screen.getByLabelText('Hmotnost (kg)'), '80');
+  }
+  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Spočítat směs' }));
+
+  test('the group offers the three caffeine options, nothing preselected', async () => {
+    await open();
+    const group = screen.getByRole('group', { name: 'Guarana: jakou formu máte?' });
+    for (const name of [POWDER, EXTRACT, UNKNOWN]) {
+      const radio = screen.getByRole('radio', { name }) as HTMLInputElement;
+      expect(group.contains(radio)).toBe(true);
+      expect(radio.checked).toBe(false);
+    }
+  });
+
+  test('the powder computes', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await submit();
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+  });
+
+  test('the extract asks for the content and uses it', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(screen.getByLabelText(/Guarana: obsah kofeinu v %/), '10');
+    await submit();
+    expect(screen.getByText(/Použité údaje z obalu: Guarana 10 % kofeinu\./)).toBeTruthy();
+  });
+
+  test('an extract without a stated content refuses the calculation', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: UNKNOWN }));
+    await submit();
+    expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
+    expect(
+      screen.getByText('Guarana: extrakt bez uvedeného obsahu kofeinu nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.'),
+    ).toBeTruthy();
   });
 });

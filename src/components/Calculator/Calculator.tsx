@@ -44,14 +44,14 @@ export default function Calculator({ dataset, locale }: Props) {
     );
   }
 
-  const invalidFields = computed?.outcome.kind === 'invalid' ? computed.outcome.errors.map((e) => e.field) : [];
+  const errors = computed?.outcome.kind === 'invalid' ? computed.outcome.errors : [];
 
   return (
     <div className="calc" ref={rootRef}>
       <CalculatorForm
         dataset={dataset}
         locale={locale}
-        invalidFields={invalidFields}
+        errors={errors}
         idPrefix={idPrefix}
         onEdit={() => setComputed(null)}
         onSubmit={(input) => {

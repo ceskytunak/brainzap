@@ -32,6 +32,8 @@ const cs = {
   'calc.screening.under_18': 'Je mi méně než 18 let',
   'calc.screening.heart_or_blood_pressure': 'Mám onemocnění srdce nebo vysoký krevní tlak',
   'calc.screening.medication': 'Užívám léky (např. antidepresiva, léky na ředění krve)',
+  'calc.screening.ulcer_or_hyperthyroidism':
+    'Mám vředovou chorobu žaludku nebo dvanáctníku, nebo zvýšenou činnost štítné žlázy',
   'calc.weight': 'Hmotnost (kg)',
   'calc.mode.legend': 'Síla směsi',
   'calc.mode.light':
@@ -88,11 +90,38 @@ const cs = {
   'calc.result.ingredient': 'Ingredience',
   'calc.result.amountMg': 'mg',
   'calc.result.amountG': 'g',
+  'calc.result.amount': 'Množství',
   'calc.warning.max_mode':
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
   'calc.warning.geometric_dilution':
     'Čistý kofein nejdřív důkladně promíchejte se zhruba stejným množstvím plnidla, pak přidávejte zbytek směsi postupně po menších dávkách a pokaždé promíchejte (postupné ředění). Jinak může část kapslí obsahovat násobek dávky kofeinu.',
-  'calc.warning.daily_limit_low': 'Kvůli limitům modulů užívejte nejvýše jednu dávku denně.',
+  'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
+  'calc.formChoice.legend': '{name}: jakou formu máte?',
+  'calc.formChoice.ratio.powder': 'Mletý sušený kořen – na obalu není slovo „extrakt“ ani poměr (např. 4:1)',
+  'calc.formChoice.ratio.extract': 'Extrakt – na obalu je poměr, např. 4:1',
+  'calc.formChoice.ratio.unknown': 'Extrakt bez uvedeného poměru',
+  'calc.formChoice.caffeine.powder': 'Prášek s běžným obsahem kofeinu – na obalu není uveden jiný obsah',
+  'calc.formChoice.caffeine.extract': 'Extrakt – na obalu je obsah kofeinu v %',
+  'calc.formChoice.caffeine.unknown': 'Extrakt bez uvedeného obsahu',
+  'calc.override.legend': 'Údaje z obalu (nepovinné)',
+  'calc.override.intro':
+    'Pokud máte surovinu s jiným obsahem, než je běžný, opište údaj z obalu. Prázdné pole znamená výchozí hodnotu.',
+  'calc.override.caffeine': '{name}: obsah kofeinu v % (výchozí {min}–{max} %, povoleno {allowedMin}–{allowedMax} %)',
+  'calc.override.ratio': '{name}: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno {allowedMin}–{allowedMax})',
+  'calc.invalid.overrides': 'Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.',
+  'calc.invalid.form_choice_missing': '{name}: vyberte, jakou formu máte.',
+  'calc.invalid.unknown_extract.ratio':
+    '{name}: extrakt bez uvedeného poměru nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
+  'calc.invalid.unknown_extract.caffeine':
+    '{name}: extrakt bez uvedeného obsahu kofeinu nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
+  'calc.invalid.conflicting_choice': '{name}: zvolte buď prášek, nebo extrakt, ne obojí.',
+  'calc.invalid.out_of_range.caffeine': '{name}: obsah kofeinu musí být číslo od {min} do {max} %.',
+  'calc.invalid.out_of_range.ratio': '{name}: poměr extraktu musí být číslo od {min} do {max}.',
+  'calc.invalid.not_overridable': '{name}: tento údaj z obalu nelze použít. Obnovte prosím stránku.',
+  'calc.result.labelValues': 'Použité údaje z obalu: {list}. Výsledek je přesný jen tak, jak přesný je údaj na obalu.',
+  'calc.result.labelValue.caffeine': '{name} {percent} % kofeinu',
+  'calc.result.labelValue.ratio': '{name} extrakt {ratio}:1',
+  'calc.result.fixedActive': '{name}: {mg} mg na dávku, odpovídá {rootMg} mg sušeného kořene.',
 } as const;
 
 export const ui = { cs } satisfies Record<Locale, Record<keyof typeof cs, string>>;

@@ -7,7 +7,9 @@ import {
   WEIGHT_KG,
   type CalculatorInput,
   type CalculatorOutcome,
+  type InputError,
 } from '../../lib/calculator';
+import { errorElementId } from './errorIds';
 
 interface Props {
   outcome: CalculatorOutcome;
@@ -28,8 +30,41 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
   const weight = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
   const wholeMg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 0 });
   const grams = new Intl.NumberFormat(LOCALE_TAGS[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /** Batch amounts below 1 g are weighed to the mg, so they are shown in whole mg (review F1). */
+  const batchAmount = (g: number) =>
+    g < 1 ? `${wholeMg.format(g * 1000)} ${t(locale, 'calc.result.amountMg')}` : `${grams.format(g)} ${t(locale, 'calc.result.amountG')}`;
 
   const nameOf = (id: string) => dataset.ingredients.find((i) => i.id === id)?.name[locale] ?? id;
+
+  /** A message that names the ingredient, so each label-value error is clear on its own. */
+  const ingredientMessage = (e: InputError & { ingredientId: string }) => {
+    const ingredient = dataset.ingredients.find((i) => i.id === e.ingredientId);
+    const name = nameOf(e.ingredientId);
+    if (e.code === 'form_choice_missing') return t(locale, 'calc.invalid.form_choice_missing', { name });
+    if (e.code === 'conflicting_choice') return t(locale, 'calc.invalid.conflicting_choice', { name });
+    if (e.code === 'unknown_extract') {
+      const kind = ingredient?.caffeineOverridePercent !== undefined ? 'caffeine' : 'ratio';
+      return t(locale, `calc.invalid.unknown_extract.${kind}`, { name });
+    }
+    if (e.field === 'overrides' && e.code === 'out_of_range') {
+      const bounds = ingredient?.caffeineOverridePercent ?? ingredient?.extractRatioOverride;
+      if (bounds !== undefined) {
+        const key = ingredient?.caffeineOverridePercent !== undefined ? 'calc.invalid.out_of_range.caffeine' : 'calc.invalid.out_of_range.ratio';
+        return t(locale, key, { name, min: weight.format(bounds.min), max: weight.format(bounds.max) });
+      }
+    }
+    return t(locale, 'calc.invalid.not_overridable', { name });
+  };
+
+  const errorMessage = (e: InputError) => {
+    if (e.ingredientId !== undefined) return ingredientMessage({ ...e, ingredientId: e.ingredientId });
+    if (e.field === 'weightKg') return t(locale, 'calc.invalid.weightKg', WEIGHT_KG);
+    if (e.field === 'batchServings') return t(locale, 'calc.invalid.batchServings', BATCH_SERVINGS);
+    if (e.field === 'overrides' || e.field === 'confirmedDefaults' || e.field === 'unknownExtracts') {
+      return t(locale, 'calc.invalid.overrides');
+    }
+    return t(locale, 'calc.invalid.other');
+  };
 
   switch (outcome.kind) {
     case 'blocked':
@@ -48,12 +83,8 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
           <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.invalid.title')}</h2>
           <ul>
             {outcome.errors.map((e) => (
-              <li key={`${e.field}-${e.code}`} id={`${idPrefix}-error-${e.field}`}>
-                {e.field === 'weightKg'
-                  ? t(locale, 'calc.invalid.weightKg', WEIGHT_KG)
-                  : e.field === 'batchServings'
-                    ? t(locale, 'calc.invalid.batchServings', BATCH_SERVINGS)
-                    : t(locale, 'calc.invalid.other')}
+              <li key={`${e.field}-${e.code}-${e.ingredientId ?? ''}`} id={errorElementId(idPrefix, e)}>
+                {errorMessage(e)}
               </li>
             ))}
           </ul>
@@ -90,6 +121,19 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
               mode: t(locale, `calc.mode.name.${input.mode}`),
             })}
           </p>
+          {r.labelValues.length > 0 && (
+            <p className="calc-label-values">
+              {t(locale, 'calc.result.labelValues', {
+                list: r.labelValues
+                  .map((v) =>
+                    v.caffeinePercent !== undefined
+                      ? t(locale, 'calc.result.labelValue.caffeine', { name: nameOf(v.ingredientId), percent: weight.format(v.caffeinePercent) })
+                      : t(locale, 'calc.result.labelValue.ratio', { name: nameOf(v.ingredientId), ratio: weight.format(v.extractRatio ?? 1) }),
+                  )
+                  .join(', '),
+              })}
+            </p>
+          )}
           {r.warnings.map((w) => (
             <p key={w} id={w === 'max_mode' ? warningId : undefined} className={`calc-warning calc-warning--${w}`}>
               <strong>{t(locale, 'calc.warning.lead')}</strong> {t(locale, `calc.warning.${w}`)}
@@ -103,6 +147,15 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
             <dt>{t(locale, 'calc.result.maxPerDay')}</dt>
             <dd>{r.maxServingsPerDay}</dd>
           </dl>
+          {r.fixedActives.map((f) => (
+            <p key={f.ingredientId} className="calc-fixed-active">
+              {t(locale, 'calc.result.fixedActive', {
+                name: nameOf(f.ingredientId),
+                mg: wholeMg.format(f.mg),
+                rootMg: wholeMg.format(f.rootEquivalentMg),
+              })}
+            </p>
+          ))}
           <h3>{t(locale, 'calc.result.perCapsule')}</h3>
           <table>
             <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amountMg')}</th></tr></thead>
@@ -117,10 +170,10 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
           </p>
           <h3>{t(locale, 'calc.result.batch')} ({t(locale, 'calc.result.batchCapsules', { n: r.batchCapsules })})</h3>
           <table>
-            <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amountG')}</th></tr></thead>
+            <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amount')}</th></tr></thead>
             <tbody>
               {r.batch.map((b) => (
-                <tr key={b.ingredientId}><td>{nameOf(b.ingredientId)}</td><td>{grams.format(b.grams)}</td></tr>
+                <tr key={b.ingredientId}><td>{nameOf(b.ingredientId)}</td><td>{batchAmount(b.grams)}</td></tr>
               ))}
             </tbody>
           </table>

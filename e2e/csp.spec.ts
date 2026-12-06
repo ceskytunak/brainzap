@@ -87,6 +87,7 @@ test('a full calculation works under the production CSP with no violations', asy
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
   await page.getByLabel('Hmotnost (kg)').fill('70');
+  await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
   await page.getByRole('button', { name: 'Spočítat směs' }).click();
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
   expect(await violations(page)).toEqual([]);

@@ -8,4 +8,5 @@ export const SCREENING_FLAGS = [
   'under_18',
   'heart_or_blood_pressure',
   'medication',
+  'ulcer_or_hyperthyroidism',
 ] as const;

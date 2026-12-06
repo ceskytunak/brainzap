@@ -2,6 +2,9 @@
 
 Otevřený recept na domácí kofeinové kapsle a míchačka, která podle hmotnosti spočítá složení
 směsi. Nikdy přitom nepřekročí limity EFSA: 200 mg kofeinu na dávku, 3 mg na kilogram hmotnosti a 400 mg za den.
+Základní směs obsahuje i ženšen pravý v pevné dávce; jeho denní maximum 2000 mg sušeného kořene
+(vyhláška č. 58/2018 Sb.) kalkulačka hlídá stejně. U čistého kofeinu a ženšenu lze zadat údaj z obalu
+(obsah kofeinu v %, poměr extraktu) a všechny limity platí i pro tyto hodnoty.
 
 Web: https://brainzap.cybrainia.cz (plánovaná adresa, zatím nenasazeno)
 

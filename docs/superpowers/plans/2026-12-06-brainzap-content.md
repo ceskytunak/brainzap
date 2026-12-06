@@ -83,7 +83,7 @@ Ground rules (acceptable sources, claim wording, ranges) are in
 | ulMgPerDay (modules) | | |
 
 ## Safety
-- Contraindications (map to screening flags: pregnancy_or_breastfeeding, under_18, heart_or_blood_pressure, medication):
+- Contraindications (map to screening flags: pregnancy_or_breastfeeding, under_18, heart_or_blood_pressure, medication, ulcer_or_hyperthyroidism):
 - Interactions:
 
 ## Claims we may print

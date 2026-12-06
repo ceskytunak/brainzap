@@ -25,6 +25,7 @@ Zdroj: [EFSA, Scientific Opinion on the safety of caffeine (2015)](https://doi.o
 - těhotným a kojícím ženám,
 - lidem mladším 18 let,
 - lidem s onemocněním srdce, poruchou srdečního rytmu nebo vysokým krevním tlakem,
+- lidem s vředovou chorobou žaludku nebo dvanáctníku a lidem se zvýšenou činností štítné žlázy,
 - lidem, kteří užívají léky. Kofein i některé byliny se s léky ovlivňují. Zeptejte se lékárníka.
 
 ## Čistý kofein v prášku
