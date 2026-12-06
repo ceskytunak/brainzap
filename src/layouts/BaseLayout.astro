@@ -26,8 +26,8 @@ const pageTitle = title === t(locale, 'site.name') ? title : `${title} | ${t(loc
     {hasDrafts && <meta name="robots" content="noindex, nofollow" />}
   </head>
   <body>
-    <a class="skip-link" href="#obsah">Přeskočit na obsah</a>
-    {hasDrafts && <aside class="draft-banner" aria-label="Pracovní verze">{t(locale, 'draft.banner')}</aside>}
+    <a class="skip-link" href="#obsah">{t(locale, 'a11y.skipLink')}</a>
+    {hasDrafts && <aside class="draft-banner" aria-label={t(locale, 'draft.label')}>{t(locale, 'draft.banner')}</aside>}
     <SiteHeader />
     <main id="obsah">
       <slot />

@@ -4,7 +4,8 @@ import SourceList from '../../components/SourceList.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { dataset } from '../../data/load';
 import type { Ingredient } from '../../data/schema';
-import { DEFAULT_LOCALE } from '../../i18n/config';
+import { DEFAULT_LOCALE, LOCALE_TAGS } from '../../i18n/config';
+import { t } from '../../i18n/ui';
 
 export async function getStaticPaths() {
   const entries = await getCollection('ingredients');
@@ -21,12 +22,12 @@ const { entry, data } = Astro.props as {
 };
 const { Content } = await render(entry);
 const locale = DEFAULT_LOCALE;
-const mg = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
+const mg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 1 });
 ---
 <BaseLayout title={data.name[locale]} description={entry.data.summary}>
   <h1>{data.name[locale]}</h1>
   {data.caffeineMgPerG && (
-    <p><strong>Obsah kofeinu:</strong> {mg.format(data.caffeineMgPerG.min)}–{mg.format(data.caffeineMgPerG.max)} mg na gram</p>
+    <p><strong>{t(locale, 'ingredient.caffeineContent')}:</strong> {mg.format(data.caffeineMgPerG.min)}–{mg.format(data.caffeineMgPerG.max)} mg na gram</p>
   )}
   <Content />
   <SourceList sources={data.sources} />

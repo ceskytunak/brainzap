@@ -14,7 +14,7 @@ const links: { href: string; key: UiKey }[] = [
 const current = Astro.url.pathname.replace(/\/$/, '');
 ---
 <header class="site-header">
-  <nav aria-label="Hlavní navigace">
+  <nav aria-label={t(locale, 'a11y.mainNav')}>
     <a class="brand" href="/">{t(locale, 'site.name')}</a>
     {links.map(({ href, key }) => (
       <a href={href} aria-current={current === href || current.startsWith(`${href}/`) ? 'page' : undefined}>{t(locale, key)}</a>

@@ -6,7 +6,7 @@ import { DEFAULT_LOCALE } from '../i18n/config';
 import { t } from '../i18n/ui';
 const locale = DEFAULT_LOCALE;
 ---
-<BaseLayout title={t(locale, 'nav.calculator')} description="Spočítejte si složení kofeinových kapslí podle své hmotnosti.">
+<BaseLayout title={t(locale, 'nav.calculator')} description={t(locale, 'page.calculator.description')}>
   <h1>{t(locale, 'nav.calculator')}</h1>
   <Calculator client:load dataset={dataset} locale={locale} />
 </BaseLayout>

@@ -13,7 +13,7 @@ const entries = (await getCollection('ingredients')).map((entry) => {
 });
 entries.sort((a, b) => a.data.name[locale].localeCompare(b.data.name[locale], 'cs'));
 ---
-<BaseLayout title={t(locale, 'nav.ingredients')} description="Ingredience, ze kterých se BrainZap! míchá, a zdroje údajů o nich.">
+<BaseLayout title={t(locale, 'nav.ingredients')} description={t(locale, 'page.ingredients.description')}>
   <h1>{t(locale, 'nav.ingredients')}</h1>
   <ul>
     {entries.map(({ entry, data }) => (

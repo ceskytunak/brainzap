@@ -3,11 +3,11 @@ import { getCollection, render } from 'astro:content';
 import SourceList from '../../components/SourceList.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { dataset } from '../../data/load';
-import { DEFAULT_LOCALE } from '../../i18n/config';
+import { DEFAULT_LOCALE, LOCALE_TAGS } from '../../i18n/config';
 import { t } from '../../i18n/ui';
 
 const locale = DEFAULT_LOCALE;
-const mg = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 });
+const mg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
 const nameOf = (id: string) => dataset.ingredients.find((i) => i.id === id)?.name[locale] ?? id;
 const modules = await Promise.all(
   (await getCollection('modules')).map(async (entry) => {
@@ -17,9 +17,9 @@ const modules = await Promise.all(
   }),
 );
 ---
-<BaseLayout title={t(locale, 'nav.modules')} description="Volitelné doplňky k základní směsi a jejich pevné dávky.">
+<BaseLayout title={t(locale, 'nav.modules')} description={t(locale, 'page.modules.description')}>
   <h1>{t(locale, 'nav.modules')}</h1>
-  {modules.length === 0 && <p>Moduly zatím připravujeme.</p>}
+  {modules.length === 0 && <p>{t(locale, 'module.empty')}</p>}
   {modules.map(({ data, Content }) => (
     <section id={data.id}>
       <h2>{data.name[locale]}</h2>
@@ -31,7 +31,7 @@ const modules = await Promise.all(
       </table>
       <Content />
       {data.contraindications.length > 0 && (
-        <p><strong>Nevhodné:</strong> {data.contraindications.map((f) => t(locale, `calc.screening.${f}`)).join('; ')}</p>
+        <p><strong>{t(locale, 'module.contraindications')}:</strong> {data.contraindications.map((f) => t(locale, `calc.screening.${f}`)).join('; ')}</p>
       )}
       <SourceList sources={data.sources} />
     </section>
