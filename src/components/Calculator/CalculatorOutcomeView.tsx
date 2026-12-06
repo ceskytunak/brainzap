@@ -30,6 +30,9 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
   const weight = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
   const wholeMg = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 0 });
   const grams = new Intl.NumberFormat(LOCALE_TAGS[locale], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /** Batch amounts below 1 g are weighed to the mg, so they are shown in whole mg (review F1). */
+  const batchAmount = (g: number) =>
+    g < 1 ? `${wholeMg.format(g * 1000)} ${t(locale, 'calc.result.amountMg')}` : `${grams.format(g)} ${t(locale, 'calc.result.amountG')}`;
 
   const nameOf = (id: string) => dataset.ingredients.find((i) => i.id === id)?.name[locale] ?? id;
 
@@ -161,10 +164,10 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
           </p>
           <h3>{t(locale, 'calc.result.batch')} ({t(locale, 'calc.result.batchCapsules', { n: r.batchCapsules })})</h3>
           <table>
-            <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amountG')}</th></tr></thead>
+            <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amount')}</th></tr></thead>
             <tbody>
               {r.batch.map((b) => (
-                <tr key={b.ingredientId}><td>{nameOf(b.ingredientId)}</td><td>{grams.format(b.grams)}</td></tr>
+                <tr key={b.ingredientId}><td>{nameOf(b.ingredientId)}</td><td>{batchAmount(b.grams)}</td></tr>
               ))}
             </tbody>
           </table>

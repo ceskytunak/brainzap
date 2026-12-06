@@ -472,3 +472,51 @@ describe('calculate: validates and computes one snapshot (review F2)', () => {
     });
   });
 });
+
+describe('calculate: batch rounding never raises a daily intake (review F1)', () => {
+  // ULs that bind at 2 servings a day; 40 kg light = 40 mg caffeine, so caffeine alone allows 3.
+  const binding = () => {
+    const data = structuredClone(fixtureDataset);
+    data.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.ulMgPerDay = 800;
+    data.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!.ulMgPerDay = 2.8;
+    return data;
+  };
+  const light: CalculatorInput = { ...baseInput, weightKg: 40, mode: 'light' };
+  const run = (input: CalculatorInput, data = binding()) => {
+    const outcome = calculate(input, data);
+    if (outcome.kind !== 'ok') throw new Error(`expected ok, got ${JSON.stringify(outcome)}`);
+    return outcome.result;
+  };
+  const gramsOf = (r: CalculatorResult, id: string) => r.batch.find((b) => b.ingredientId === id)?.grams;
+
+  test('B6 in a batch of 13 is floored to 0.018 g, not rounded up to 0.02 g', () => {
+    // 1.4 mg × 13 = 18.2 mg = 0.0182 g; below 1 g the step is 0.001 g → 0.018 g.
+    // Daily: 18 mg / 13 × 2 = 2.769 mg ≤ 2.8 (0.02 g would give 20 / 13 × 2 = 3.077 mg).
+    const r = run({ ...light, moduleIds: ['b_vitamins'], batchServings: 13 });
+    expect(r.maxServingsPerDay).toBe(2);
+    expect(gramsOf(r, 'vitamin_b6')).toBe(0.018);
+    expect(((gramsOf(r, 'vitamin_b6')! * 1000) / 13) * 2).toBeLessThanOrEqual(2.8);
+  });
+
+  test('ginseng 7:1 in a batch of 12 is floored to 0.685 g, not rounded up to 0.69 g', () => {
+    // 400 / 7 mg × 12 = 685.714 mg = 0.685714 g → 0.685 g.
+    // Daily root equivalent: 685 / 12 × 7 × 2 = 799.17 mg ≤ 800 (0.69 g would give 805 mg).
+    const r = run({ ...light, baseId: 'with_ginseng', batchServings: 12, overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 7 }] });
+    expect(r.maxServingsPerDay).toBe(2);
+    expect(gramsOf(r, 'panax_ginseng')).toBe(0.685);
+    expect(((gramsOf(r, 'panax_ginseng')! * 1000) / 12) * 7 * 2).toBeLessThanOrEqual(800);
+  });
+
+  test('from 1 g up an active is floored to 0.01 g (ginseng 6:1, batch 100: 6.6667 g → 6.66 g)', () => {
+    // 400 / 6 mg × 100 = 6666.67 mg = 6.66667 g; round-to-nearest would give 6.67 g.
+    const r = run({ ...baseInput, baseId: 'with_ginseng', overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 6 }] }, fixtureDataset);
+    expect(gramsOf(r, 'panax_ginseng')).toBe(6.66);
+  });
+
+  test('extract ratio and a binding UL: 4:1, UL 800, 400 mg root → 2 servings (review F7)', () => {
+    // The UL counts 400 mg root per serving: 800 / 400 = 2. The physical 100 mg would wrongly allow 3.
+    const r = run({ ...light, baseId: 'with_ginseng', overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
+    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 100, rootEquivalentMg: 400, extractRatio: 4 }]);
+    expect(r.maxServingsPerDay).toBe(2);
+  });
+});

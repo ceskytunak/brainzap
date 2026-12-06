@@ -36,7 +36,17 @@ export function maxWholeUnits(limit: number, perUnit: number, cap: number): numb
   return n;
 }
 
-const floorTo2 = (value: number) => Math.floor(value * 100) / 100;
+/**
+ * Rounds DOWN to a multiple of 1 / `steps`, and never returns more than `value`, even where the
+ * product `value × steps` rounds up to a whole number in floating point.
+ */
+function floorTo(value: number, steps: number): number {
+  const whole = Math.floor(value * steps);
+  const floored = whole / steps;
+  return floored > value ? (whole - 1) / steps : floored;
+}
+/** Batch resolution of an active: 0.01 g from 1 g up, 0.001 g (1 mg) below (review F1). */
+const floorBatchGrams = (grams: number) => (grams >= 1 ? floorTo(grams, 100) : floorTo(grams, 1000));
 const roundTo2 = (value: number) => Math.round(value * 100) / 100;
 
 export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorOutcome {
@@ -145,9 +155,10 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
   const perCapsule = perServing.map(({ ingredientId, mg }) => ({ ingredientId, mg: mg / capsulesPerServing }));
   const batch: BatchLine[] = perServing.map(({ ingredientId, mg }) => {
     const grams = (mg * input.batchServings) / 1000;
-    // Caffeine sources round DOWN so rounding can never push a batch over the cap.
-    const isCaffeine = ingredient(ingredientId).role === 'caffeine_source';
-    return { ingredientId, grams: isCaffeine ? floorTo2(grams) : roundTo2(grams) };
+    // Every active rounds DOWN, so rounding can never push a batch over a caffeine cap or a UL.
+    // Only the inert filler rounds to nearest.
+    const isFiller = ingredient(ingredientId).role === 'filler';
+    return { ingredientId, grams: isFiller ? roundTo2(grams) : floorBatchGrams(grams) };
   });
 
   // 9. Fail closed: every number of an ok result must be finite. Validation should make this

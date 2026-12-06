@@ -90,6 +90,7 @@ const cs = {
   'calc.result.ingredient': 'Ingredience',
   'calc.result.amountMg': 'mg',
   'calc.result.amountG': 'g',
+  'calc.result.amount': 'Množství',
   'calc.warning.max_mode':
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
   'calc.warning.geometric_dilution':

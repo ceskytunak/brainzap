@@ -107,6 +107,41 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         expect(batchCaffeineMg).toBeLessThanOrEqual(r.caffeinePerServingMg.max * input.batchServings + SLACK);
       }));
 
+    /** Caffeine per serving as weighed out: the rounded batch at the upper content bounds, divided by the servings. */
+    const batchCaffeinePerServing = (input: CalculatorInput, r: CalculatorResult) => {
+      const contentMax = new Map(data.ingredients.map((i) => [i.id, i.caffeineMgPerG?.max ?? 0]));
+      for (const o of input.overrides ?? []) if (o.caffeinePercent !== undefined) contentMax.set(o.ingredientId, o.caffeinePercent * 10);
+      return r.batch.reduce((sum, line) => sum + line.grams * (contentMax.get(line.ingredientId) ?? 0), 0) / input.batchServings;
+    };
+
+    test('batch caffeine, after rounding, holds all three caffeine limits (review F1)', () =>
+      forEveryResult((input, r) => {
+        const perServing = batchCaffeinePerServing(input, r);
+        expect(perServing).toBeLessThanOrEqual(SPEC_SINGLE_DOSE_MG + SLACK);
+        expect(perServing).toBeLessThanOrEqual(SPEC_MAX_MG_PER_KG * input.weightKg + SLACK);
+        expect(perServing * r.maxServingsPerDay).toBeLessThanOrEqual(SPEC_DAILY_MG + SLACK);
+      }));
+
+    test('batch amounts, after rounding, hold every UL (review F1)', () =>
+      forEveryResult((input, r) => {
+        // Written out from the input and data, not from the result's own fixedActives.
+        const base = data.bases.find((b) => b.id === input.baseId)!;
+        const modules = data.modules.filter((m) => input.moduleIds.includes(m.id));
+        const fixedIds = new Set((base.fixedActives ?? []).map((e) => e.ingredient));
+        const ul = new Map<string, number>();
+        for (const e of [...(base.fixedActives ?? []), ...modules.flatMap((m) => m.ingredients)]) {
+          if (e.ulMgPerDay !== undefined) ul.set(e.ingredient, Math.min(ul.get(e.ingredient) ?? Infinity, e.ulMgPerDay));
+        }
+        for (const [id, limit] of ul) {
+          const line = r.batch.find((b) => b.ingredientId === id);
+          expect(line).toBeDefined();
+          // A fixed active's mass is extract; its dose counts dried-material equivalents.
+          const ratio = fixedIds.has(id) ? (input.overrides ?? []).find((o) => o.ingredientId === id)?.extractRatio ?? 1 : 1;
+          const perServingMg = ((line!.grams * 1000) / input.batchServings) * ratio;
+          expect(perServingMg * r.maxServingsPerDay).toBeLessThanOrEqual(limit + SLACK);
+        }
+      }));
+
     test('everything physically fits into the capsules and nothing is negative', () =>
       forEveryResult((input, r) => {
         const density = new Map(data.ingredients.map((i) => [i.id, i.bulkDensityGPerMl]));

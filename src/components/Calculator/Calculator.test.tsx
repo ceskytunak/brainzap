@@ -482,3 +482,16 @@ describe('conflicting form choice (review F3)', () => {
     expect(screen.getByRole('listitem').textContent).toBe('Ženšen: zvolte buď prášek, nebo extrakt, ne obojí.');
   });
 });
+
+describe('batch amounts below 1 g (review F1)', () => {
+  test('are shown in whole mg; amounts from 1 g up stay in g with two decimals', () => {
+    // easy + B vitamins, batch 60: B6 1.4 mg × 60 = 84 mg = 0.084 g; caffeine 124.1379 mg × 60 = 7.448 g → 7.44 g.
+    const input: CalculatorInput = { ...baseInput, moduleIds: ['b_vitamins'] };
+    const outcome = calculate(input, fixtureDataset);
+    expect(outcome.kind).toBe('ok');
+    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
+    const row = (name: string) => screen.getAllByRole('row').filter((tr) => tr.textContent?.startsWith(name)).at(-1)!;
+    expect(row('Vitamin B6').lastElementChild?.textContent).toBe('84 mg');
+    expect(row('Kofein bezvodý').lastElementChild?.textContent).toBe('7,44 g');
+  });
+});
