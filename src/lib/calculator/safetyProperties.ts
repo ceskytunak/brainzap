@@ -12,7 +12,9 @@ import type { CalculatorInput, CalculatorResult, CapsuleSizeId, Mode, Tolerance 
 const SPEC_SINGLE_DOSE_MG = 200;
 const SPEC_DAILY_MG = 400;
 const SPEC_MAX_MG_PER_KG = 3;
-/** Only for volume and rounded batch grams, never for the dose caps, which must hold exactly. */
+/** Share of a capsule's volume that home filling realistically reaches (spec). */
+const SPEC_FILL_FACTOR = 0.9;
+/** Only absorbs float summation over the rounded batch lines and capsule volumes; the dose caps must hold exactly. */
 const SLACK = 1e-6;
 
 /**
@@ -44,7 +46,9 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
   const targetFor = (input: CalculatorInput, patch: Partial<CalculatorInput>) => {
     const outcome = calculate({ ...input, ...patch, moduleIds: [] }, data);
     // Without modules a blend can still overflow small capsules; that is not what these properties test.
-    return outcome.kind === 'ok' ? outcome.result.caffeineTargetMg : null;
+    return outcome.kind === 'ok'
+      ? { target: outcome.result.caffeineTargetMg, delivered: outcome.result.caffeinePerServingMg.max }
+      : null;
   };
 
   describe(`safety properties: ${label}`, () => {
@@ -60,7 +64,7 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         expect(r.maxServingsPerDay * r.caffeinePerServingMg.max).toBeLessThanOrEqual(SPEC_DAILY_MG);
       }));
 
-    test('batch caffeine, after rounding, never exceeds the per-serving cap', () =>
+    test('batch caffeine, after rounding, never exceeds the per-serving dose × batch size', () =>
       forEveryResult((input, r) => {
         const contentMax = new Map(data.ingredients.map((i) => [i.id, i.caffeineMgPerG?.max ?? 0]));
         const batchCaffeineMg = r.batch.reduce((sum, line) => sum + line.grams * (contentMax.get(line.ingredientId) ?? 0), 0);
@@ -73,6 +77,7 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         const capsule = data.capsules.find((c) => c.id === input.capsuleSize)!;
         const volume = r.perCapsule.reduce((sum, a) => sum + a.mg / 1000 / density.get(a.ingredientId)!, 0);
         expect(volume).toBeLessThanOrEqual(capsule.volumeMl + SLACK);
+        expect(volume).toBeLessThanOrEqual(capsule.volumeMl * SPEC_FILL_FACTOR * (1 + 1e-9));
         for (const a of r.perServing) expect(a.mg).toBeGreaterThanOrEqual(0);
         for (const b of r.batch) expect(b.grams).toBeGreaterThanOrEqual(0);
       }));
@@ -81,8 +86,14 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
       fc.assert(
         fc.property(validInput, (input) => {
           const [light, balanced, max] = (['light', 'balanced', 'max'] as const).map((mode) => targetFor(input, { mode }));
-          if (light !== null && balanced !== null) expect(light).toBeLessThanOrEqual(balanced);
-          if (balanced !== null && max !== null) expect(balanced).toBeLessThanOrEqual(max);
+          if (light !== null && balanced !== null) {
+            expect(light.target).toBeLessThanOrEqual(balanced.target);
+            expect(light.delivered).toBeLessThanOrEqual(balanced.delivered);
+          }
+          if (balanced !== null && max !== null) {
+            expect(balanced.target).toBeLessThanOrEqual(max.target);
+            expect(balanced.delivered).toBeLessThanOrEqual(max.delivered);
+          }
         }),
         { numRuns },
       ));
@@ -92,10 +103,22 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         fc.property(validInput, (input) => {
           const low = targetFor(input, { tolerance: 'low' });
           const normal = targetFor(input, { tolerance: 'normal' });
-          if (low !== null && normal !== null) expect(low).toBeLessThanOrEqual(normal);
+          if (low !== null && normal !== null) {
+            expect(low.target).toBeLessThanOrEqual(normal.target);
+            expect(low.delivered).toBeLessThanOrEqual(normal.delivered);
+          }
         }),
         { numRuns },
       ));
+
+    test('the random inputs are not vacuous: most produce a result', () => {
+      // Guards against properties that pass only because nearly every input is skipped.
+      const inputs = fc.sample(validInput, 500);
+      const ok = inputs.filter((i) => calculate(i, data).kind === 'ok').length;
+      const withTarget = inputs.filter((i) => targetFor(i, {}) !== null).length;
+      expect(ok).toBeGreaterThanOrEqual(250);
+      expect(withTarget).toBeGreaterThanOrEqual(250);
+    });
 
     test('any screening flag always blocks', () =>
       fc.assert(
