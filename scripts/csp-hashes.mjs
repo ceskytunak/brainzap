@@ -92,6 +92,10 @@ function main() {
     return;
   }
   const file = process.argv[i + 1];
+  if (!existsSync(file)) {
+    console.error(`${file} not found; the hosting config arrives with the infra plan`);
+    process.exit(2);
+  }
   const values = findCspValues(JSON.parse(readFileSync(file, 'utf8')));
   if (values.length === 0) {
     console.error(`${file}: no Content-Security-Policy header found.`);
