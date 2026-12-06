@@ -3,15 +3,23 @@
   role: caffeine_source
   caffeineMgPerG: { min: 985, max: 1015 }
   caffeineOverridePercent: { min: 90, max: 100 }
-  bulkDensityGPerMl: 0.4
+  bulkDensityGPerMl: 0.29
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
 - id: beetroot
   name: { cs: Červená řepa }
   role: filler
-  bulkDensityGPerMl: 0.55
+  bulkDensityGPerMl: 0.5
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
 - id: panax_ginseng
   name: { cs: Ženšen pravý (kořen) }
   role: module_active
@@ -19,4 +27,8 @@
   extractRatioOverride: { min: 1, max: 7 }
   formChoiceRequired: true
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
