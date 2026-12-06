@@ -8,5 +8,6 @@ export {
   TOLERANCE_FACTOR,
   WEIGHT_KG,
   BATCH_SERVINGS,
+  MAX_CAPSULES_PER_SERVING,
 } from './constants';
 export type * from './types';

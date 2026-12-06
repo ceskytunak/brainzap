@@ -22,12 +22,14 @@ interface Props {
   onEdit: () => void;
   /** Fields the last submit rejected; they get aria-invalid and a link to the error text. */
   invalidFields: InputField[];
+  /** Same prefix the outcome view uses for its error ids. */
+  idPrefix: string;
 }
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
 
-export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, invalidFields }: Props) {
+export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, invalidFields, idPrefix }: Props) {
   const [screening, setScreening] = useState<ScreeningFlag[]>([]);
   const [weightKg, setWeightKg] = useState('');
   const [mode, setMode] = useState<Mode>('balanced');
@@ -40,7 +42,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, inva
   const numbers = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
   const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
   const isInvalid = (field: InputField) => invalidFields.includes(field);
-  const errorId = (field: InputField) => (isInvalid(field) ? `calc-error-${field}` : undefined);
+  const errorId = (field: InputField) => (isInvalid(field) ? `${idPrefix}-error-${field}` : undefined);
 
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -80,11 +82,11 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, inva
           required
           value={weightKg}
           aria-invalid={isInvalid('weightKg') || undefined}
-          aria-describedby={['calc-weight-hint', errorId('weightKg')].filter(Boolean).join(' ')}
+          aria-describedby={[`${idPrefix}-weight-hint`, errorId('weightKg')].filter(Boolean).join(' ')}
           onChange={(e) => setWeightKg(e.target.value)}
         />
       </label>
-      <p id="calc-weight-hint">{t(locale, 'calc.weight.hint', WEIGHT_KG)}</p>
+      <p id={`${idPrefix}-weight-hint`}>{t(locale, 'calc.weight.hint', WEIGHT_KG)}</p>
 
       <fieldset>
         <legend>{t(locale, 'calc.mode.legend')}</legend>

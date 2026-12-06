@@ -44,6 +44,9 @@ const cs = {
   'calc.capsule.option': 'Velikost {id}',
   'calc.blocked.generic':
     'Zadání se nepodařilo bezpečně ověřit, proto směs nespočítáme. Obnovte prosím stránku a zkuste to znovu.',
+  'calc.unfeasible.too_many_capsules.noModules':
+    'Směs se nevejde do {max} kapslí na dávku. Zkuste menší dávku (nižší režim) nebo větší kapsli.',
+  'calc.warning.lead': 'Upozornění:',
   'calc.unfeasible.title': 'Směs nelze sestavit',
   'calc.unfeasible.capsule_hint': 'Větší kapsle (00) pojme víc.',
   'calc.result.for': 'Spočítáno pro hmotnost {weight} kg, režim {mode}.',
@@ -88,6 +91,10 @@ export type UiKey = keyof (typeof ui)['cs'];
 /** Looks up a UI string and replaces `{name}` placeholders with `params`. */
 export function t(locale: Locale, key: UiKey, params?: Record<string, string | number>): string {
   const text: string = ui[locale][key];
-  if (!params) return text;
-  return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match));
+  const filled = params
+    ? text.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match))
+    : text;
+  const left = /\{\w+\}/.exec(filled);
+  if (left) throw new Error(`Unreplaced placeholder ${left[0]} in UI string "${key}"`);
+  return filled;
 }

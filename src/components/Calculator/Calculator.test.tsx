@@ -2,11 +2,26 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test } from 'vitest';
+import { calculate, type CalculatorInput, type CalculatorOutcome } from '../../lib/calculator';
 import { fixtureDataset } from '../../lib/calculator/__fixtures__/dataset';
 import Calculator from './Calculator';
+import { t } from '../../i18n/ui';
 import CalculatorOutcomeView from './CalculatorOutcomeView';
 
 afterEach(cleanup);
+
+const baseInput: CalculatorInput = {
+  weightKg: 80,
+  mode: 'balanced',
+  tolerance: 'normal',
+  screening: [],
+  baseId: 'easy',
+  moduleIds: [],
+  capsuleSize: '00',
+  batchServings: 60,
+};
+
+const outcomeText = () => document.querySelector('section')?.textContent ?? '';
 
 async function acknowledge() {
   render(<Calculator dataset={fixtureDataset} locale="cs" />);
@@ -36,7 +51,7 @@ describe('Calculator', () => {
     await acknowledge();
     await userEvent.click(screen.getByLabelText('Je mi méně než 18 let'));
     await fillWeightAndSubmit('80');
-    expect(screen.getByRole('alert').textContent).toContain('Směs vám nemůžeme spočítat');
+    expect(outcomeText()).toContain('Směs vám nemůžeme spočítat');
     expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
   });
 
@@ -50,7 +65,7 @@ describe('Calculator', () => {
   test('an out-of-range weight is explained, not computed', async () => {
     await acknowledge();
     await fillWeightAndSubmit('30');
-    expect(screen.getByRole('alert').textContent).toContain('Hmotnost musí být mezi 40 a 150 kg.');
+    expect(outcomeText()).toContain('Hmotnost musí být mezi 40 a 150 kg.');
   });
 
   test('a Czech decimal comma is accepted', async () => {
@@ -95,7 +110,7 @@ describe('Calculator', () => {
   test.each(['80kg', '1e2', '80,5,3', '100abc'])('weight "%s" is rejected, not computed', async (w) => {
     await acknowledge();
     await fillWeightAndSubmit(w);
-    expect(screen.getByRole('alert').textContent).toContain('Hmotnost musí být mezi 40 a 150 kg.');
+    expect(outcomeText()).toContain('Hmotnost musí být mezi 40 a 150 kg.');
     expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
   });
 
@@ -122,14 +137,48 @@ describe('Calculator', () => {
     expect(document.activeElement?.tagName).toBe('LEGEND');
   });
 
-  test('the max warning is an alert without any button in it', async () => {
+  test('the max warning is plain text that describes the focused heading and cannot be dismissed', async () => {
     await acknowledge();
     await userEvent.click(screen.getByLabelText(/^Max:/));
     await fillWeightAndSubmit('80');
+    const heading = screen.getByRole('heading', { name: 'Vaše směs', description: /Režim Max obsahuje vysokou dávku kofeinu/ });
+    expect(document.activeElement).toBe(heading);
     const warning = screen.getByText(/Režim Max obsahuje vysokou dávku kofeinu/);
-    expect(warning.getAttribute('role')).toBe('alert');
-    expect(warning.querySelector('button')).toBeNull();
-    expect(warning.parentElement?.querySelector('p[role="alert"] ~ button')).toBeNull();
+    expect(warning.textContent).toContain('Upozornění:');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByText(/Režim Max obsahuje vysokou dávku kofeinu/)).toBeTruthy();
+    const section = heading.closest('section') as HTMLElement;
+    expect(section.querySelector('button, a')).toBeNull();
+  });
+
+  test('the outcome is announced through focus only: no alert roles, no live region', async () => {
+    const { container } = render(<Calculator dataset={fixtureDataset} locale="cs" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
+    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await fillWeightAndSubmit('80');
+    expect(container.querySelector('[role="alert"], [role="note"]')).toBeNull();
+    expect(container.querySelector('[aria-live], [aria-atomic]')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Je mi méně než 18 let'));
+    await userEvent.click(screen.getByRole('button', { name: 'Spočítat směs' }));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement?.tagName).toBe('H2');
+  });
+
+  test('the weight echo keeps two decimals', async () => {
+    await acknowledge();
+    await fillWeightAndSubmit('80,25');
+    expect(screen.getByText(/Spočítáno pro hmotnost 80,25 kg/)).toBeTruthy();
+  });
+
+  test('invalid errors are linked to the field through scoped ids', async () => {
+    await acknowledge();
+    await fillWeightAndSubmit('30');
+    const input = screen.getByLabelText('Hmotnost (kg)');
+    const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    const errorId = ids.find((id) => id.includes('weightKg')) as string;
+    expect(errorId).toBeTruthy();
+    expect(errorId).not.toBe('calc-error-weightKg');
+    expect(document.getElementById(errorId)?.textContent).toContain('Hmotnost musí být');
   });
 
   test('the dilution warning renders without naming matcha', async () => {
@@ -155,14 +204,61 @@ describe('Calculator', () => {
 
 describe('CalculatorOutcomeView', () => {
   test('blocked with no flags shows the generic message', () => {
-    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [] }} dataset={fixtureDataset} locale="cs" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByText(/Zadání se nepodařilo bezpečně ověřit/)).toBeTruthy();
     expect(screen.queryByText(/zaškrtnutých situací/)).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
   test('every outcome starts with a focusable h2', () => {
-    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] }} dataset={fixtureDataset} locale="cs" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByRole('heading', { level: 2 }).getAttribute('tabindex')).toBe('-1');
+  });
+});
+
+describe('unfeasible advice', () => {
+  const outcome: CalculatorOutcome = { kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 };
+  const view = (input: CalculatorInput) =>
+    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
+
+  test('with modules it suggests removing one', () => {
+    view({ ...baseInput, moduleIds: ['ginseng'] });
+    expect(screen.getByText(/Odeberte některý modul/)).toBeTruthy();
+  });
+
+  test('without modules it does not mention removing a module', () => {
+    view({ ...baseInput, moduleIds: [], capsuleSize: '0' });
+    const text = screen.getByRole('heading').parentElement?.textContent ?? '';
+    expect(text).toContain('Zkuste menší dávku');
+    expect(text).not.toContain('modul');
+    expect(text).toContain('Větší kapsle (00) pojme víc.');
+  });
+});
+
+describe('placeholders', () => {
+  test('no outcome leaves an unreplaced {placeholder} in the text', () => {
+    const okInput = baseInput;
+    const maxInput: CalculatorInput = { ...baseInput, mode: 'max' };
+    const outcomes: [CalculatorOutcome, CalculatorInput][] = [
+      [calculate(okInput, fixtureDataset), okInput],
+      [calculate(maxInput, fixtureDataset), maxInput],
+      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['ginseng'] }],
+      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, baseInput],
+      [{ kind: 'unfeasible', reason: 'daily_limit_below_one' }, baseInput],
+      [{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }, { field: 'batchServings', code: 'not_integer' }] }, baseInput],
+      [{ kind: 'blocked', flags: ['under_18'] }, baseInput],
+      [{ kind: 'blocked', flags: [] }, baseInput],
+    ];
+    for (const [outcome, input] of outcomes) {
+      const { container, unmount } = render(
+        <CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />,
+      );
+      expect(container.textContent).not.toContain('{');
+      unmount();
+    }
+  });
+
+  test('t() throws when a placeholder is left unreplaced', () => {
+    expect(() => t('cs', 'calc.weight.hint')).toThrow(/placeholder/i);
   });
 });

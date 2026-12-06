@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Dataset } from '../../data/schema';
 import type { Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
@@ -21,6 +21,7 @@ export default function Calculator({ dataset, locale }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [computed, setComputed] = useState<Computed | null>(null);
   const [submitCount, setSubmitCount] = useState(0);
+  const idPrefix = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
 
@@ -51,18 +52,20 @@ export default function Calculator({ dataset, locale }: Props) {
         dataset={dataset}
         locale={locale}
         invalidFields={invalidFields}
+        idPrefix={idPrefix}
         onEdit={() => setComputed(null)}
         onSubmit={(input) => {
           setComputed({ input, outcome: calculate(input, dataset) });
           setSubmitCount((n) => n + 1);
         }}
       />
-      <div aria-live="polite" aria-atomic="true" ref={liveRef}>
+      <div ref={liveRef}>
         {computed && (
           <CalculatorOutcomeView
             key={submitCount}
             outcome={computed.outcome}
             input={computed.input}
+            idPrefix={idPrefix}
             dataset={dataset}
             locale={locale}
           />
