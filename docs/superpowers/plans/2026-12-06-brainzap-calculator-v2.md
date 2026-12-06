@@ -639,6 +639,79 @@ git commit -m "test(calculator): prove caps and ULs hold with label overrides an
 
 ---
 
+### Task 4b: Review fixes and explicit form choice (spec §12.5)
+
+Added after review of Tasks 1–5 and owner decisions of 2026-12-06. Model: most capable (design judgment). Read spec §12.5 in `docs/superpowers/specs/2026-12-06-brainzap-rework-design.md` first.
+
+**Files:** `src/data/schema.ts`, `src/data/schema.test.ts`, `src/lib/calculator/types.ts`, `src/lib/calculator/validate.ts`, `src/lib/calculator/validate.test.ts`, `src/lib/calculator/calculate.ts`, `src/lib/calculator/calculate.test.ts`, `src/lib/calculator/__fixtures__/dataset.ts`, `src/lib/calculator/safetyProperties.ts`, `src/lib/calculator/calculate.property.test.ts`.
+
+Use TDD for every requirement: write the test, watch it fail, implement, then watch it pass. Existing tests may be **adapted** only where a requirement below changes the contract. List each adapted test in the report and give the reason.
+
+**R1. A fixed active may never appear in a module (review I1).** Add a dataset refinement: no module ingredient may be the `fixedActives` ingredient of any base. Its message must contain `is a fixed active of base`.
+
+The fixture breaks this rule today, because module `ginseng` contains `panax_ginseng`. Fix the fixture this way:
+- Add an ingredient `bacopa` (`module_active`, density 0.5).
+- Replace module `ginseng` with module `bacopa` (500 mg, contraindications `['medication']`).
+- Update the tests that referred to the `ginseng` module.
+
+The Task 4 test "a UL is enforced on the summed dose when base and module share an ingredient" is now impossible by schema. Rewrite it so that two modules share an ingredient, for example both containing `vitamin_b6`, and keep the property it pins: the doses are summed against the smallest UL.
+
+**R2. `extractRatioOverride` is allowed only on ingredients that are in some base's `fixedActives` (review M3).** Message: `extractRatioOverride is only for fixed actives`.
+
+**R3. New ingredient field `formChoiceRequired?: boolean` (spec §12.5).** It is allowed only when the ingredient declares `caffeineOverridePercent` or `extractRatioOverride`. Message: `formChoiceRequired needs override bounds`.
+
+The fixture's `panax_ginseng` gets:
+- `formChoiceRequired: true`
+- `extractRatioOverride: { min: 1, max: 7 }`, the owner-approved range. The 4:1 tests still apply.
+
+**R4. Input `confirmedDefaults?: string[]`.** These are the ids for which the user explicitly chose "plain powder with the default content". `validateInput` checks the following:
+- For every ingredient in the chosen base with `formChoiceRequired`, exactly one of these is true: its id is in `confirmedDefaults`, or it has an override.
+  - Neither → `{ field: 'overrides', code: 'form_choice_missing', ingredientId }`.
+  - Both → `not_overridable` with that `ingredientId`.
+- A `confirmedDefaults` entry that is not a `formChoiceRequired` ingredient of the chosen base → `not_overridable`.
+- `confirmedDefaults` that is not an array of strings → `not_overridable`.
+- A repeated id → `duplicate`.
+
+Add `'form_choice_missing'` to the `InputError` codes.
+
+Tests that use `with_ginseng` without a choice now fail validation. Add `confirmedDefaults: ['panax_ginseng']`, or an override, to those tests; this is the intended contract change.
+
+**R5. `InputError.ingredientId?: string` (review I2).**
+- Errors on `overrides` carry the ingredient id whenever the offending entry has a string `ingredientId`.
+- Deduplicate per `(code, ingredientId)` instead of per code.
+- Errors with no id, such as a non-array input, carry none.
+
+**R6. Read each label value once, from own properties only (review M1).** Export a helper from `validate.ts`:
+
+```ts
+export function ownOverrides(raw: unknown): IngredientOverride[] | null
+```
+
+- It returns plain copies that keep only own `ingredientId`, `caffeinePercent` and `extractRatio` (use `Object.hasOwn`).
+- It returns `null` when `raw` is not an array (`undefined` → `[]`).
+- Both `validateInput` and `calculate` use it, so the values that are validated are the ones computed with.
+- `labelValues` in the result comes from it.
+- Add tests:
+  - With `Object.prototype.caffeinePercent` polluted, an entry lacking its own value is `not_overridable`. Clean up in `finally`.
+  - A getter that changes its value between reads cannot pass validation with one value and compute with another.
+
+**R7. The UL loop must be covered by properties (Task 5 mutation 3 survived).** In `calculate.property.test.ts`, add a second `describeSafetyProperties` run on a fixture variant whose ULs bind:
+- `with_ginseng` fixed active `ulMgPerDay` = 800, so at most 2 servings a day at 400 mg.
+- The `vitamin_b6` UL = 2.8 mg, so at most 2 a day at 1.4 mg.
+
+Then do the mutation check again: delete the `for (const [id, ul] of ulById)` loop in `calculate.ts`, run the property file, and confirm at least one test fails. Revert, then run `git diff --exit-code src/lib/calculator/calculate.ts`.
+
+**R8. Property generator.** For each `formChoiceRequired` ingredient of the base, generate either an override or a confirmed default, never neither. Add a property: removing the choice for any `formChoiceRequired` ingredient makes the outcome `invalid` with `form_choice_missing`.
+
+**Verify.** Run `npx vitest run` and `npm run check` (0 errors).
+
+**Commits.** Make one commit per R-group:
+- R1–R3: `feat(data): forbid fixed actives in modules; formChoiceRequired`
+- R4–R6: `feat(calculator): require an explicit form choice; per-ingredient override errors`
+- R7–R8: `test(calculator): cover binding ULs and missing form choices`
+
+---
+
 ### Task 6: Seed data: ginseng in the default base
 
 **Files:**
@@ -653,7 +726,8 @@ These are **draft** values. Plan 2 replaces them with researched, owner-approved
   name: { cs: Ženšen pravý (kořen) }
   role: module_active
   bulkDensityGPerMl: 0.45
-  extractRatioOverride: { min: 1, max: 20 }
+  extractRatioOverride: { min: 1, max: 7 }
+  formChoiceRequired: true
   status: draft
   sources: []
 ```
@@ -664,7 +738,7 @@ Add `caffeineOverridePercent: { min: 90, max: 100 }` to `caffeine_anhydrous`.
 
 ```yaml
   fixedActives:
-    - { ingredient: panax_ginseng, mgPerServing: 300, ulMgPerDay: 2000 }
+    - { ingredient: panax_ginseng, mgPerServing: 600, ulMgPerDay: 2000 }
 ```
 
 - [ ] **Step 3: Verify.** Run `npx vitest run`. The published-data property suite now includes ginseng and the override generator. Run `npm run build`: expected 9 pages. Run `BRAINZAP_REQUIRE_APPROVED=1 npm run build`: expected exit 1, and the refusal now lists `ingredient:panax_ginseng` too.
@@ -679,6 +753,8 @@ git commit -m "feat(data): add draft ginseng as a fixed active of the default ba
 ---
 
 ### Task 7: UI: label values and fixed-active lines
+
+> **Superseded in part by Task 4b and spec §12.5.** A `formChoiceRequired` ingredient is shown OUTSIDE the `<details>`. It is a required radio group, "{name}: jakou formu máte?", with two options and neither preselected: „Prášek ze sušeného kořene (běžná forma)“ and „Extrakt – zadám poměr z obalu“. Choosing the extract reveals the ratio input. The choice is sent as `confirmedDefaults` or as an override. Errors are shown per ingredient through `InputError.ingredientId`: `aria-invalid` only on the offending field, and a message `calc.invalid.form_choice_missing` = „Vyberte, jakou formu {name} máte.“ The snippets below are a starting point; adapt them to this.
 
 **Files:**
 - Modify: `src/components/Calculator/CalculatorForm.tsx`, `src/components/Calculator/CalculatorOutcomeView.tsx`, `src/i18n/ui.ts`, `src/components/Calculator/Calculator.test.tsx`
