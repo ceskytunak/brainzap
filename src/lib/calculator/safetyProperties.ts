@@ -1,0 +1,108 @@
+import fc from 'fast-check';
+import { describe, expect, test } from 'vitest';
+import { SCREENING_FLAGS, type Dataset } from '../../data/schema';
+import { calculate } from './calculate';
+import type { CalculatorInput, CalculatorResult, CapsuleSizeId, Mode, Tolerance } from './types';
+
+/*
+ * The limits are written out here on purpose instead of imported from
+ * ./constants: a test that reads the cap from the code under test would pass
+ * even if someone raised the cap. These numbers come from the spec (EFSA 2015).
+ */
+const SPEC_SINGLE_DOSE_MG = 200;
+const SPEC_DAILY_MG = 400;
+const SPEC_MAX_MG_PER_KG = 3;
+/** Only for volume and rounded batch grams, never for the dose caps, which must hold exactly. */
+const SLACK = 1e-6;
+
+/**
+ * The spec's safety invariants (section 7), checked on random valid inputs.
+ * Shared so the same suite guards both the test fixture and the published data.
+ */
+export function describeSafetyProperties(label: string, data: Dataset, numRuns = 2000): void {
+  const validInput: fc.Arbitrary<CalculatorInput> = fc.record({
+    weightKg: fc.double({ min: 40, max: 150, noNaN: true }),
+    mode: fc.constantFrom<Mode>('light', 'balanced', 'max'),
+    tolerance: fc.constantFrom<Tolerance>('low', 'normal'),
+    screening: fc.constant([]),
+    baseId: fc.constantFrom(...data.bases.map((b) => b.id)),
+    moduleIds: fc.subarray(data.modules.map((m) => m.id)),
+    capsuleSize: fc.constantFrom(...data.capsules.map((c) => c.id as CapsuleSizeId)),
+    batchServings: fc.integer({ min: 10, max: 200 }),
+  });
+
+  const forEveryResult = (check: (input: CalculatorInput, result: CalculatorResult) => void) =>
+    fc.assert(
+      fc.property(validInput, (input) => {
+        const outcome = calculate(input, data);
+        expect(['ok', 'unfeasible']).toContain(outcome.kind);
+        if (outcome.kind === 'ok') check(input, outcome.result);
+      }),
+      { numRuns },
+    );
+
+  const targetFor = (input: CalculatorInput, patch: Partial<CalculatorInput>) => {
+    const outcome = calculate({ ...input, ...patch, moduleIds: [] }, data);
+    // Without modules a blend can still overflow small capsules; that is not what these properties test.
+    return outcome.kind === 'ok' ? outcome.result.caffeineTargetMg : null;
+  };
+
+  describe(`safety properties: ${label}`, () => {
+    test('caffeine per serving never exceeds 200 mg nor 3 mg/kg', () =>
+      forEveryResult((input, r) => {
+        expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(SPEC_SINGLE_DOSE_MG);
+        expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(SPEC_MAX_MG_PER_KG * input.weightKg);
+      }));
+
+    test('the daily maximum never exceeds 400 mg', () =>
+      forEveryResult((_, r) => {
+        expect(r.maxServingsPerDay).toBeGreaterThanOrEqual(1);
+        expect(r.maxServingsPerDay * r.caffeinePerServingMg.max).toBeLessThanOrEqual(SPEC_DAILY_MG);
+      }));
+
+    test('batch caffeine, after rounding, never exceeds the per-serving cap', () =>
+      forEveryResult((input, r) => {
+        const contentMax = new Map(data.ingredients.map((i) => [i.id, i.caffeineMgPerG?.max ?? 0]));
+        const batchCaffeineMg = r.batch.reduce((sum, line) => sum + line.grams * (contentMax.get(line.ingredientId) ?? 0), 0);
+        expect(batchCaffeineMg).toBeLessThanOrEqual(r.caffeinePerServingMg.max * input.batchServings + SLACK);
+      }));
+
+    test('everything physically fits into the capsules and nothing is negative', () =>
+      forEveryResult((input, r) => {
+        const density = new Map(data.ingredients.map((i) => [i.id, i.bulkDensityGPerMl]));
+        const capsule = data.capsules.find((c) => c.id === input.capsuleSize)!;
+        const volume = r.perCapsule.reduce((sum, a) => sum + a.mg / 1000 / density.get(a.ingredientId)!, 0);
+        expect(volume).toBeLessThanOrEqual(capsule.volumeMl + SLACK);
+        for (const a of r.perServing) expect(a.mg).toBeGreaterThanOrEqual(0);
+        for (const b of r.batch) expect(b.grams).toBeGreaterThanOrEqual(0);
+      }));
+
+    test('modes are ordered light ≤ balanced ≤ max', () =>
+      fc.assert(
+        fc.property(validInput, (input) => {
+          const [light, balanced, max] = (['light', 'balanced', 'max'] as const).map((mode) => targetFor(input, { mode }));
+          if (light !== null && balanced !== null) expect(light).toBeLessThanOrEqual(balanced);
+          if (balanced !== null && max !== null) expect(balanced).toBeLessThanOrEqual(max);
+        }),
+        { numRuns },
+      ));
+
+    test('low tolerance never raises the dose', () =>
+      fc.assert(
+        fc.property(validInput, (input) => {
+          const low = targetFor(input, { tolerance: 'low' });
+          const normal = targetFor(input, { tolerance: 'normal' });
+          if (low !== null && normal !== null) expect(low).toBeLessThanOrEqual(normal);
+        }),
+        { numRuns },
+      ));
+
+    test('any screening flag always blocks', () =>
+      fc.assert(
+        fc.property(validInput, fc.subarray([...SCREENING_FLAGS], { minLength: 1 }), (input, screening) => {
+          expect(calculate({ ...input, screening }, data).kind).toBe('blocked');
+        }),
+        { numRuns },
+      ));
+  });
+}
