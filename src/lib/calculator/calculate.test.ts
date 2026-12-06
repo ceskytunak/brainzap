@@ -66,7 +66,6 @@ describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table
   test('one capsule per serving, filled to exactly 600 mg', () => {
     expect(r.capsulesPerServing).toBe(1);
     expect(totalMg(r)).toBeCloseTo(600, 9);
-    expect(r.perCapsule).toEqual(r.perServing);
     expect(r.batchCapsules).toBe(100);
   });
   test('perServing lists every recipe entry and the filler, in recipe order', () => {

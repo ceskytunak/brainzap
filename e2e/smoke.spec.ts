@@ -15,13 +15,24 @@ test('the calculator computes a blend in a real browser', async ({ page }) => {
   await page.getByRole('button', { name: 'Spočítat směs' }).click();
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
   await expect(page.getByText('Navážka pro celou šarži')).toBeVisible();
+  // v3 (spec 14.1): one 00 capsule per serving, so neither a capsule-size select nor a module section.
+  const result = page.getByRole('region', { name: 'Vaše směs' });
+  await expect(result.getByText('1 kapsle v 1 dávce, nejvýše 3× denně')).toBeVisible();
+  await expect(page.getByLabel('Velikost kapsle')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /modul/i })).toHaveCount(0);
+  await expect(page.getByText(/Hmotnost a snášenlivost slouží jen ke kontrole bezpečnostních limitů/)).toBeVisible();
+});
+
+test('the modules page says modules are not offered in v3 (spec 14.5)', async ({ page }) => {
+  await page.goto('/moduly');
+  await expect(page.getByText(/se v současné verzi nenabízejí/)).toBeVisible();
 });
 
 test('a mode too strong for the weight is reduced, not refused (spec 14.3)', async ({ page }) => {
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
   await page.getByLabel('Hmotnost (kg)').fill('50');
-  await page.getByRole('radio', { name: /^Max:/ }).check();
+  await page.getByRole('radio', { name: /^Max –/ }).check();
   await page.getByRole('radio', { name: /^Citlivě/ }).check();
   await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
   await page.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }).check();

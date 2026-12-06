@@ -81,7 +81,7 @@ describe('buildLabel: fixture `strong` blend (80 kg, light, normal, 00)', () => 
 
   test('dosage: the most servings a day and the capsules', () => {
     expect(l.dosage).toMatchObject({ servingsPerDay: 3, capsulesPerServing: 1, capsulesPerDay: 3 });
-    expect(l.dosage.text).toBe('Doporučené denní dávkování: 1 kapsle v 1 dávce, nejvýše 3× denně, tj. nejvýše 3 kapsle za den.');
+    expect(l.dosage.text).toBe('Doporučené denní dávkování: 1 kapsle v 1 dávce, nejvýše 3× denně.');
   });
 
   test('no label values without overrides', () => expect(l.labelValues).toBeNull());

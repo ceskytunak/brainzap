@@ -16,6 +16,9 @@ test('the label appears live, before submit, with the caffeine statement and the
   await expect(panel.getByText('Neužívejte déle než 3 měsíce v kuse.')).toBeVisible();
   await expect(panel.getByText(/^Diabetici by se měli před užitím poradit s lékařem/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Vytisknout štítek' })).toBeVisible();
+  await expect(panel.getByText('Doporučené denní dávkování: 1 kapsle v 1 dávce, nejvýše 3× denně.')).toBeVisible();
+  await expect(panel.getByText(/^Složení: matcha, červená řepa, ženšen/)).toBeVisible();
+  await expect(panel).not.toContainText('B12');
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toHaveCount(0);
 });
 

@@ -141,10 +141,8 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
           <dl>
             <dt>{t(locale, 'calc.result.caffeine')}</dt>
             <dd>{t(locale, 'calc.result.mgRange', { min: mg.format(r.caffeinePerServingMg.min), max: mg.format(r.caffeinePerServingMg.max) })}</dd>
-            <dt>{t(locale, 'calc.result.capsules')}</dt>
-            <dd>{r.capsulesPerServing}</dd>
-            <dt>{t(locale, 'calc.result.maxPerDay')}</dt>
-            <dd>{r.maxServingsPerDay}</dd>
+            <dt>{t(locale, 'calc.result.dosage')}</dt>
+            <dd>{t(locale, 'calc.result.dosageValue', { servings: r.maxServingsPerDay })}</dd>
           </dl>
           {r.recipeActives.map((f) => (
             <p key={f.ingredientId} className="calc-fixed-active">
@@ -159,13 +157,13 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
           <table>
             <thead><tr><th>{t(locale, 'calc.result.ingredient')}</th><th>{t(locale, 'calc.result.amountMg')}</th></tr></thead>
             <tbody>
-              {r.perCapsule.map((a) => (
+              {r.perServing.map((a) => (
                 <tr key={a.ingredientId}><td>{nameOf(a.ingredientId)}</td><td>{mg.format(a.mg)}</td></tr>
               ))}
             </tbody>
           </table>
           <p className="calc-fill-weight">
-            {t(locale, 'calc.result.fillPerCapsule', { mg: wholeMg.format(r.perCapsule.reduce((sum, a) => sum + a.mg, 0)) })}
+            {t(locale, 'calc.result.fillPerCapsule', { mg: wholeMg.format(r.perServing.reduce((sum, a) => sum + a.mg, 0)) })}
           </p>
           <h3>{t(locale, 'calc.result.batch')} ({t(locale, 'calc.result.batchCapsules', { n: r.batchCapsules })})</h3>
           <table>

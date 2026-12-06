@@ -176,8 +176,6 @@ export function buildLabel(
         capsules: capsulesPerServing,
         capsuleUnit: capsuleUnit(capsulesPerServing),
         servings: servingsPerDay,
-        perDay: capsulesPerDay,
-        perDayUnit: capsuleUnit(capsulesPerDay),
       }),
     },
     reduction:

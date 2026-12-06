@@ -215,7 +215,6 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
       perServing,
       recipeActives,
       labelValues: overrides.map((o) => ({ ...o })), // already plain copies from ownOverrides
-      perCapsule: perServing.map((a) => ({ ...a })),
       batch,
       batchCapsules: input.batchServings,
       maxServingsPerDay,

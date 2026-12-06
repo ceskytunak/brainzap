@@ -12,7 +12,6 @@ export interface FormFields {
   mode: Mode;
   tolerance: Tolerance;
   baseId: string;
-  moduleIds: string[];
   capsuleSize: CapsuleSizeId;
   batchServings: string;
   /** Label values keyed by ingredient id, as typed. */
@@ -72,7 +71,8 @@ export function toCalculatorInput(fields: FormFields, dataset: Dataset): Calcula
     tolerance: fields.tolerance,
     screening: fields.screening,
     baseId: fields.baseId,
-    moduleIds: fields.moduleIds,
+    // Modules are not offered in v3 (spec 14.5).
+    moduleIds: [],
     capsuleSize: fields.capsuleSize,
     batchServings: Number(fields.batchServings),
     overrides,

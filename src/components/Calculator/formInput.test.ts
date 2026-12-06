@@ -9,7 +9,6 @@ const fields: FormFields = {
   mode: 'balanced',
   tolerance: 'normal',
   baseId: 'strong',
-  moduleIds: [],
   capsuleSize: '00',
   batchServings: '60',
   labelValues: {},

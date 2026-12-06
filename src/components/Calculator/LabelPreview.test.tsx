@@ -16,7 +16,7 @@ const PLACEHOLDER = 'Vyplňte formulář a štítek se objeví zde.';
 const PRINT = 'Vytisknout štítek';
 
 /*
- * Task 4 rewrites these tests for v3. Until then the default base is one without a form choice:
+ * The default base here needs no form choice, so the label appears from the weight alone:
  * anhydrous 100, matcha 300, guarana 200 mg (s = 1). Balanced at 80 kg: 80 mg anhydrous × 1.015
  * + 240 mg matcha × 0.0518 + 160 mg guarana × 0.06 = 103.23 mg caffeine.
  */
@@ -82,6 +82,19 @@ describe('live label panel (spec 13.1)', () => {
     expect(within(panel()).getByText('Spotřebujte do: ________')).toBeTruthy();
   });
 
+  test('with the published data the composition runs in descending mass, without B12 (spec 14.4)', async () => {
+    await open(publishedDataset);
+    await userEvent.type(weight(), '80');
+    await userEvent.click(screen.getByRole('radio', { name: /^Mletý sušený kořen/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }));
+    // Balanced, spec 14.4: matcha 166.6, beetroot 120, ginseng 113.6, guarana 98.4, anhydrous 75.7, nicotinamide 22.7, B6 3.0 mg.
+    expect(within(panel()).getByText(/^Složení: /).textContent).toBe(
+      'Složení: matcha, červená řepa, ženšen pravý (kořen), guarana (semena), kofein bezvodý, nikotinamid (vitamin B3), vitamin B6 (pyridoxin), tobolka',
+    );
+    expect(within(panel()).getByText('Doporučené denní dávkování: 1 kapsle v 1 dávce, nejvýše 3× denně.')).toBeTruthy();
+    expect(panel().textContent).not.toMatch(/B12|µg/);
+  });
+
   test('the label disappears when the weight becomes invalid', async () => {
     await open();
     await userEvent.type(weight(), '80');
@@ -115,8 +128,8 @@ describe('live label panel (spec 13.1)', () => {
     ['80', null],
     ['80,5', null],
     ['150', null],
-    ['80', /^Max:/],
-    ['80', /^Light:/],
+    ['80', /^Max –/],
+    ['80', /^Light –/],
     ['62', /^Citlivě/],
   ])('after submit the label caffeine equals the result maximum (weight %s, %s)', async (w, option) => {
     await open();

@@ -113,8 +113,6 @@ export interface CalculatorResult {
   recipeActives: RecipeActive[];
   /** The label values used, echoed so the UI can say the result depends on them. */
   labelValues: IngredientOverride[];
-  /** Equal to `perServing` (one capsule per serving); kept for the UI until Task 4. */
-  perCapsule: IngredientAmount[];
   batch: BatchLine[];
   batchCapsules: number;
   maxServingsPerDay: number;

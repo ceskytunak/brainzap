@@ -2,17 +2,19 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test } from 'vitest';
+import { dataset as publishedDataset } from '../../data/load';
 import { calculate, type CalculatorInput, type CalculatorOutcome, type InputError } from '../../lib/calculator';
 import { fixtureDataset } from '../../lib/calculator/__fixtures__/dataset';
 import Calculator from './Calculator';
-import { t } from '../../i18n/ui';
+import { t, ui } from '../../i18n/ui';
 import CalculatorOutcomeView from './CalculatorOutcomeView';
 
 afterEach(cleanup);
 
 /*
- * Task 4 rewrites these UI tests for v3. Until then they run on a v2-shaped pair of bases built from
- * the v3 fixture: `easy` needs no form choice (as before), `with_ginseng` adds ginseng. Matcha takes
+ * Most of these UI tests run on a pair of bases built from the v3 fixture, so the base select and both
+ * kinds of form choice stay covered: `easy` needs no form choice, `with_ginseng` adds ginseng. The
+ * published data (one base, one capsule, no modules) is covered by the „v3 form“ tests below. Matcha takes
  * no label value here, as in v2. Balanced fills 80 % of the 600 mg capsule:
  * easy (s = 1): anhydrous 80, matcha 240, guarana 160 mg, beetroot 120 mg; caffeine 83.74–103.23 mg.
  * with_ginseng (s = 1.2): anhydrous 96, ginseng 384 mg root, beetroot 120 mg; caffeine 94.56–97.44 mg.
@@ -88,7 +90,7 @@ describe('Calculator', () => {
 
   test('max mode always shows its warning', async () => {
     await acknowledge();
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     expect(screen.getByText(/Režim Max obsahuje vysokou dávku kofeinu/)).toBeTruthy();
   });
@@ -170,7 +172,7 @@ describe('Calculator', () => {
 
   test('the max warning is plain text that describes the focused heading and cannot be dismissed', async () => {
     await acknowledge();
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     const heading = screen.getByRole('heading', { name: 'Vaše směs', description: /Režim Max obsahuje vysokou dávku kofeinu/ });
     expect(document.activeElement).toBe(heading);
@@ -185,7 +187,7 @@ describe('Calculator', () => {
   test('the outcome is announced through focus only: no alert roles, no live region', async () => {
     const { container } = render(<Calculator dataset={uiDataset} locale="cs" />);
     await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     expect(container.querySelector('[role="alert"], [role="note"]')).toBeNull();
     expect(container.querySelector('[aria-live], [aria-atomic]')).toBeNull();
@@ -221,9 +223,19 @@ describe('Calculator', () => {
 
   test('mode labels show the beetroot share from the calculator constants', async () => {
     await acknowledge();
-    expect(screen.getByLabelText('Light: 50 % řepy')).toBeTruthy();
-    expect(screen.getByLabelText('Balanced: 20 % řepy')).toBeTruthy();
-    expect(screen.getByLabelText('Max: plná kapsle, bez řepy')).toBeTruthy();
+    expect(screen.getByLabelText('Light – 50 % řepy')).toBeTruthy();
+    expect(screen.getByLabelText('Balanced – 20 % řepy')).toBeTruthy();
+    expect(screen.getByLabelText('Max – plná kapsle, bez řepy')).toBeTruthy();
+  });
+
+  test('the mode group says that weight and tolerance only check the safety limits', async () => {
+    await acknowledge();
+    expect(
+      screen.getByRole('group', {
+        name: 'Síla směsi',
+        description: 'Síla určuje podíl řepy v kapsli. Hmotnost a snášenlivost slouží jen ke kontrole bezpečnostních limitů.',
+      }),
+    ).toBeTruthy();
   });
 
   test('a blocked outcome renders no result', async () => {
@@ -303,7 +315,7 @@ describe('an automatically reduced result (spec 14.3)', () => {
   });
   test('the old refusals are gone: a too-strong mode at the lowest weight still gives a result', async () => {
     await acknowledge();
-    await userEvent.click(screen.getByRole('radio', { name: /^Max:/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Max –/ }));
     await userEvent.click(screen.getByRole('radio', { name: /^Citlivě/ }));
     await fillWeightAndSubmit('40');
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
@@ -348,7 +360,7 @@ describe('fill weight per capsule', () => {
   test('80 kg balanced shows the per-capsule sum rounded to whole mg', () => {
     const outcome = calculate(baseInput, uiDataset);
     if (outcome.kind !== 'ok') throw new Error('expected ok outcome');
-    const sum = outcome.result.perCapsule.reduce((s, a) => s + a.mg, 0);
+    const sum = outcome.result.perServing.reduce((s, a) => s + a.mg, 0);
     const expected = t('cs', 'calc.result.fillPerCapsule', { mg: new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(sum) });
     render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByText(expected)).toBeTruthy();
@@ -687,5 +699,44 @@ describe('form choice for a caffeine source (spec 12.6)', () => {
     expect(
       screen.getByText('Guarana: extrakt bez uvedeného obsahu kofeinu nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.'),
     ).toBeTruthy();
+  });
+});
+
+describe('v3 form: one capsule, no modules (spec 14.1, 14.5)', () => {
+  test('with exactly one capsule in the data there is no capsule-size select, and the result still computes', async () => {
+    expect(publishedDataset.capsules).toHaveLength(1);
+    render(<Calculator dataset={publishedDataset} locale="cs" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
+    expect(screen.queryByLabelText('Velikost kapsle')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /^Mletý sušený kořen/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }));
+    await fillWeightAndSubmit('80');
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+  });
+
+  test('with more than one capsule the select is offered', async () => {
+    await acknowledge();
+    expect(screen.getByLabelText('Velikost kapsle')).toBeTruthy();
+  });
+
+  test('no module section, even when the data lists modules', async () => {
+    expect(uiDataset.modules.length).toBeGreaterThan(0);
+    await acknowledge();
+    expect(screen.queryByRole('group', { name: /modul/i })).toBeNull();
+    for (const m of uiDataset.modules) expect(screen.queryByLabelText(m.name.cs)).toBeNull();
+  });
+});
+
+describe('v3 result: one capsule per serving (spec 14.1)', () => {
+  test('the result states the dosage as one capsule per serving, at most N times a day', () => {
+    render(<CalculatorOutcomeView outcome={calculate(baseInput, uiDataset)} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    expect(screen.getByText('1 kapsle v 1 dávce, nejvýše 3× denně')).toBeTruthy();
+    expect(screen.queryByText('Kapslí na dávku')).toBeNull();
+  });
+
+  test('no UI string speaks of mg/kg targets, several capsules per serving, densities or offered modules', () => {
+    const texts = Object.values(ui.cs).join('\n');
+    expect(texts).not.toMatch(/mg\/kg|mg na kg|hustot|Kapslí na dávku|Volitelné moduly|Volitelné doplňky|připravujeme/i);
   });
 });

@@ -43,8 +43,10 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
   const [mode, setMode] = useState<Mode>('balanced');
   const [tolerance, setTolerance] = useState<Tolerance>('normal');
   const [baseId, setBaseId] = useState(dataset.bases[0]?.id ?? '');
-  const [moduleIds, setModuleIds] = useState<string[]>([]);
-  const [capsuleSize, setCapsuleSize] = useState<CapsuleSizeId>('00');
+  // Spec 14.1: one serving is one size 00 capsule; the select appears only if the data offers more sizes.
+  const [capsuleSize, setCapsuleSize] = useState<CapsuleSizeId>(
+    () => (dataset.capsules.find((c) => c.id === '00') ?? dataset.capsules[0])?.id ?? '00',
+  );
   const [batchServings, setBatchServings] = useState('60');
   /** Label values keyed by ingredient id, as typed. Keyed to the base's ingredients, so a base change clears them. */
   const [labelValues, setLabelValues] = useState<Record<string, string>>({});
@@ -86,10 +88,10 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
   const input = useMemo(
     () =>
       toCalculatorInput(
-        { screening, weightKg, mode, tolerance, baseId, moduleIds, capsuleSize, batchServings, labelValues, formChoices },
+        { screening, weightKg, mode, tolerance, baseId, capsuleSize, batchServings, labelValues, formChoices },
         dataset,
       ),
-    [dataset, screening, weightKg, mode, tolerance, baseId, moduleIds, capsuleSize, batchServings, labelValues, formChoices],
+    [dataset, screening, weightKg, mode, tolerance, baseId, capsuleSize, batchServings, labelValues, formChoices],
   );
 
   // Report the input on every change. Effects of a discrete event (a keystroke, a click) are flushed
@@ -160,8 +162,9 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
       </label>
       <p id={`${idPrefix}-weight-hint`}>{t(locale, 'calc.weight.hint', WEIGHT_KG)}</p>
 
-      <fieldset>
+      <fieldset aria-describedby={`${idPrefix}-mode-hint`}>
         <legend>{t(locale, 'calc.mode.legend')}</legend>
+        <p id={`${idPrefix}-mode-hint`}>{t(locale, 'calc.mode.hint')}</p>
         {MODES.map((m) => (
           <label key={m}>
             <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} />
@@ -237,26 +240,17 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
         </details>
       )}
 
-      {dataset.modules.length > 0 && (
-        <fieldset>
-          <legend>{t(locale, 'calc.modules.legend')}</legend>
-          {dataset.modules.map((m) => (
-            <label key={m.id}>
-              <input type="checkbox" checked={moduleIds.includes(m.id)} onChange={() => setModuleIds((ids) => toggle(ids, m.id))} />
-              {m.name[locale]}
-            </label>
-          ))}
-        </fieldset>
+      {/* Modules are not offered in v3 (spec 14.5), so the form has no module section. */}
+      {dataset.capsules.length > 1 && (
+        <label>
+          {t(locale, 'calc.capsule')}
+          <select value={capsuleSize} onChange={(e) => setCapsuleSize(e.target.value as CapsuleSizeId)}>
+            {dataset.capsules.map((c) => (
+              <option key={c.id} value={c.id}>{t(locale, 'calc.capsule.option', { id: c.id })}</option>
+            ))}
+          </select>
+        </label>
       )}
-
-      <label>
-        {t(locale, 'calc.capsule')}
-        <select value={capsuleSize} onChange={(e) => setCapsuleSize(e.target.value as CapsuleSizeId)}>
-          {dataset.capsules.map((c) => (
-            <option key={c.id} value={c.id}>{t(locale, 'calc.capsule.option', { id: c.id })}</option>
-          ))}
-        </select>
-      </label>
 
       <label>
         {t(locale, 'calc.batch')}
