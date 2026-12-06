@@ -425,3 +425,54 @@ vnitřní užití kvůli hepatotoxicitě).
   Třetí možnost výsledek nespočítá a vysvětlí, že takový výrobek nelze bezpečně dávkovat.
 - **Údaj z obalu nikdy nesníží předpokládaný obsah kofeinu pod výchozí maximum.** Pokud hodnota z obalu leží uvnitř zdrojovaného rozsahu suroviny, počítá se s horní mezí rozsahu (výchozí cesta). Hodnota mimo rozsah znamená nestandardní výrobek a bere se jako přesná. Výchozí rozsah se v popisku zobrazuje nejvýše do 100 %.
 - §12.1: pole se v datech jmenuje `ingredient`, ne `ingredientId`. §12.2: povolený poměr extraktu ženšenu je 1–7 (rozhodnutí vlastníka).
+
+## 13. Štítek směsi (2026-12-06)
+
+Vedle formuláře kalkulačky (na mobilu pod ním) je panel se štítkem pro
+domácí směs. Uživatel ho může vytisknout.
+
+### 13.1 Chování
+- Formulář při každé změně potichu spustí `calculate`. Štítek se ukáže jen pro
+  výsledek `ok`. Pro neúplný, neplatný, zablokovaný nebo neproveditelný vstup
+  panel zobrazí „Vyplňte formulář a štítek se objeví zde.“ Nikdy neukazuje
+  dávku z předchozího stavu.
+- Sekce výsledku pod formulářem a tlačítko „Spočítat směs“ se nemění: úprava
+  vstupu dál maže zobrazený výsledek a fokus se dál přesouvá na nadpis výsledku.
+- Panel nemá aria-live. Neustále hlášené změny by čtečku obrazovky zahltily.
+  Pro čtečku je určen výsledek po stisku tlačítka.
+
+### 13.2 Obsah
+- Hlavička: „Domácí kofeinová směs – není určeno k prodeji ani předání“.
+  Označení „doplněk stravy“ se nepoužívá, protože výrobek se neuvádí na trh.
+- Složení jedné dávky: každá složka v mg (filler i aktivní látky), u pevných
+  složek s extraktem i ekvivalent sušeného kořene. Kofein na dávku v mg.
+  Počet kapslí na dávku a nejvyšší počet dávek denně.
+- Údaje z obalu, pokud byly zadány, s větou o přesnosti z §12.2.
+- Varování:
+  - obecná, vždy úplná sada: těhotenství a kojení, osoby do 18 let,
+    srdce a krevní tlak, léky, vřed a štítná žláza;
+  - u složek a modulů podle složení, např. ženšen: cukrovka a nejvýše
+    3 měsíce užívání.
+  - Kde existuje zákonné znění (vyhláška č. 58/2018 Sb., nařízení (EU)
+    č. 1169/2011 příl. III, směrnice 2002/46/ES), použije se doslovně.
+- Prázdné řádky „Vyrobeno dne: ____“ a „Spotřebujte do: ____“.
+- Štítek neobsahuje žádná zdravotní tvrzení.
+
+### 13.3 Data a architektura
+- `src/data/warnings.yaml`: každé varování má `id`, `scope`
+  (`general` | `ingredient:<id>` | `module:<id>`), text `{ cs }`, `sources`
+  a `status`. Neschválené varování zastaví produkční build stejně jako
+  ostatní data.
+- `src/lib/label/buildLabel.ts`: čistá funkce `(input, result, dataset) →
+  LabelModel`. Neobsahuje React ani DOM.
+- `LabelPreview.tsx`: vykreslí model. Tlačítko „Vytisknout štítek“ volá
+  `window.print()`. Tiskový styl skryje vše kromě štítku ve formátu A6.
+  Nepřidává se žádná knihovna ani výjimka v CSP.
+
+### 13.4 Testy
+- Jednotkové testy `buildLabel`, mimo jiné že obecná sada varování je vždy
+  úplná.
+- Property test: štítek existuje jen pro výsledek `ok` a jeho čísla odpovídají
+  výsledku.
+- Komponentový test živé aktualizace a e2e test tisku.
+- Test, že produkční brána odmítne varování ve stavu draft.
