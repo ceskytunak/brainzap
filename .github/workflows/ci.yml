@@ -38,6 +38,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Print CSP hashes for inline scripts and styles
+        run: npm run csp:hashes
+
       # Internal links only: external sites are flaky and must not fail a PR.
       - name: Check links in the built site
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

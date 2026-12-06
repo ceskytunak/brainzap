@@ -15,6 +15,6 @@ export default defineConfig({
     locales: ['cs'],
     routing: { prefixDefaultLocale: false },
   },
-  build: { format: 'directory' },
+  build: { format: 'directory', inlineStylesheets: 'never' },
   devToolbar: { enabled: false },
 });
