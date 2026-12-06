@@ -386,3 +386,11 @@ Změny výpočtu, schématu a UI jdou do samostatného plánu
 `2026-12-06-brainzap-calculator-v2.md`, který navazuje na plán 1. Rešerše
 a schvalování dat (plán 2) pokračují souběžně. Hodnoty pro nová pole
 (`fixedActives`, rozsahy přepisu) dodá plán 2.
+
+### 12.4 Nová otázka v bezpečnostním filtru
+
+Monografie EMA ke guaraně uvádí kontraindikace, na které se filtr zatím
+neptá. Přibude zaškrtávací políčko (`ulcer_or_hyperthyroidism`): „Mám
+vředovou chorobu žaludku nebo dvanáctníku, nebo zvýšenou činnost štítné
+žlázy.“ Stejně jako ostatní otázky výsledek zablokuje a je uvedená na stránce
+o bezpečnosti.

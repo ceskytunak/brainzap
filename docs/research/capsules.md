@@ -38,3 +38,7 @@ Corroboration only, not a manufacturer chart: "Capsules | Pharmlabs", UNC Eshelm
 - **Lonza "Capsugel® capsules" Nutra brochure (EMEA, 2024)**: opened, but it has no volume table. It says only "Available in sizes 000 – size 5".
 - **ACG**: acg-world.com failed TLS certificate verification. I opened archived copies of the ACGcaps™ GL datasheet and the Encapsulation Catalogue. Neither lists capsule volumes.
 - **Qualicaps**: no published volume chart found. The brochure link found by search returned an HTML page, not the PDF.
+
+## Owner decision (2026-12-06)
+- Size 0: 0.68 ml.
+- Size 00: **0.91 ml**. This is the smaller of the two Capsugel values, so the blend never overfills a capsule. The volume only affects capsule fit and filler; it never affects the caffeine dose.
