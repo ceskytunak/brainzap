@@ -394,3 +394,23 @@ neptá. Přibude zaškrtávací políčko (`ulcer_or_hyperthyroidism`): „Mám
 vředovou chorobu žaludku nebo dvanáctníku, nebo zvýšenou činnost štítné
 žlázy.“ Stejně jako ostatní otázky výsledek zablokuje a je uvedená na stránce
 o bezpečnosti.
+
+### 12.5 Povinná volba formy suroviny (2026-12-06)
+
+Prázdné pole „údaj z obalu“ by znamenalo výchozí prášek. Uživatel s extraktem
+by tak mohl dostat mnohonásobnou dávku (např. ženšen 7:1: 600 mg extraktu
+odpovídá 4200 mg kořene, víc než dvojnásobek denního maxima). Proto:
+
+- Ingredience s `formChoiceRequired: true` (ženšen; guarana, pokud je
+  v základu) vyžadují výslovnou volbu formy: „prášek (výchozí obsah)“, nebo
+  „extrakt / jiný obsah podle obalu“. Nic není předvybrané a bez volby se
+  výsledek nespočítá.
+- Volba „extrakt“ vyžaduje údaj z obalu (poměr n:1, nebo % kofeinu).
+- Žádný modul nesmí obsahovat ingredienci, která je pevnou složkou
+  (`fixedActives`) některého základu. Poměr extraktu by se jinak týkal jen
+  části dávky.
+
+Rozhodnutí vlastníka k dávkám (rešerše v `docs/research/`): ženšen 600 mg
+sušeného kořene na dávku, povolený poměr extraktu 1–7:1; bacopa 500 mg nati
+na dávku jako modul; gotu kola se nezařazuje (EMA odmítla monografii pro
+vnitřní užití kvůli hepatotoxicitě).
