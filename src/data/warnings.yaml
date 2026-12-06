@@ -1,0 +1,193 @@
+- id: caffeine_statement
+  scope: caffeine
+  kind: regulatory
+  text: { cs: 'obsahuje kofein – není vhodné pro děti a těhotné ženy' }
+  order: 10
+  status: draft
+  sources:
+    - title: 'Nařízení Evropského parlamentu a Rady (EU) č. 1169/2011 o poskytování informací o potravinách spotřebitelům, příloha III, bod 4.2'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02011R1169-20250401
+      publisher: EU
+      accessed: 2026-12-06
+- id: dose_not_exceed
+  scope: general
+  kind: implementing
+  text: { cs: 'Nepřekračujte doporučené denní dávkování.' }
+  order: 20
+  status: draft
+  sources:
+    - title: 'Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, § 3 odst. 1 písm. f)'
+      url: https://e-sbirka.gov.cz/sb/2018/58
+      publisher: CZ
+      accessed: 2026-12-06
+    - title: 'Směrnice Evropského parlamentu a Rady 2002/46/ES o sbližování právních předpisů členských států týkajících se doplňků stravy, čl. 6 odst. 3 písm. c)'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02002L0046-20251126
+      publisher: EU
+      accessed: 2026-12-06
+- id: not_substitute
+  scope: general
+  kind: implementing
+  text: { cs: 'Doplňky stravy nejsou náhradou pestré stravy.' }
+  order: 30
+  status: draft
+  sources:
+    - title: 'Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, § 3 odst. 1 písm. h)'
+      url: https://e-sbirka.gov.cz/sb/2018/58
+      publisher: CZ
+      accessed: 2026-12-06
+    - title: 'Směrnice Evropského parlamentu a Rady 2002/46/ES o sbližování právních předpisů členských států týkajících se doplňků stravy, čl. 6 odst. 3 písm. d)'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02002L0046-20251126
+      publisher: EU
+      accessed: 2026-12-06
+- id: keep_from_children
+  scope: storage
+  kind: implementing
+  text: { cs: 'Ukládejte mimo dosah dětí.' }
+  order: 40
+  status: draft
+  sources:
+    - title: 'Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, § 3 odst. 1 písm. g)'
+      url: https://e-sbirka.gov.cz/sb/2018/58
+      publisher: CZ
+      accessed: 2026-12-06
+    - title: 'Směrnice Evropského parlamentu a Rady 2002/46/ES o sbližování právních předpisů členských států týkajících se doplňků stravy, čl. 6 odst. 3 písm. e)'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02002L0046-20251126
+      publisher: EU
+      accessed: 2026-12-06
+- id: under_18
+  scope: general
+  kind: monograph
+  text: { cs: 'Nevhodné pro osoby mladší 18 let.' }
+  order: 50
+  status: draft
+  sources:
+    - title: 'EMA HMPC: European Union herbal monograph on Panax ginseng C.A.Mey., radix, EMA/HMPC/27744/2023, Rev. 1, 29. 5. 2024, bod 4.2'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.2'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: breastfeeding
+  scope: general
+  kind: monograph
+  text: { cs: 'Nevhodné pro kojící ženy.' }
+  order: 60
+  status: draft
+  sources:
+    - title: 'EMA HMPC: European Union herbal monograph on Panax ginseng C.A.Mey., radix, EMA/HMPC/27744/2023, Rev. 1, 29. 5. 2024, bod 4.6'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.6'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: heart_ulcer_thyroid
+  scope: general
+  kind: monograph
+  text: { cs: 'Nevhodné při onemocnění srdce a cév, např. vysokém krevním tlaku nebo poruchách srdečního rytmu, při vředové chorobě žaludku nebo dvanáctníku a při zvýšené činnosti štítné žlázy.' }
+  order: 70
+  status: draft
+  sources:
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.3'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: medication
+  scope: general
+  kind: monograph
+  text: { cs: 'Užíváte-li léky, poraďte se před užitím s lékařem nebo lékárníkem.' }
+  order: 80
+  status: draft
+  sources:
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.5'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: hypersensitivity
+  scope: general
+  kind: monograph
+  text: { cs: 'Nepoužívejte při přecitlivělosti na kteroukoli složku.' }
+  order: 90
+  status: draft
+  sources:
+    - title: 'EMA HMPC: European Union herbal monograph on Panax ginseng C.A.Mey., radix, EMA/HMPC/27744/2023, Rev. 1, 29. 5. 2024, bod 4.3'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.3'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: bedtime
+  scope: general
+  kind: monograph
+  text: { cs: 'Neužívejte před spaním.' }
+  order: 100
+  status: draft
+  sources:
+    - title: 'EMA HMPC: Community herbal monograph on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897344/2011, 15. 1. 2013, bod 4.4'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: daily_caffeine
+  scope: general
+  kind: implementing
+  text: { cs: 'Do denního příjmu kofeinu se počítá i káva, čaj, kola a energetické nápoje. Zdraví dospělí: nejvýše 200 mg najednou a 400 mg za den ze všech zdrojů (EFSA 2015).' }
+  order: 110
+  status: draft
+  sources:
+    - title: 'EFSA NDA Panel: Scientific Opinion on the safety of caffeine. EFSA Journal 2015;13(5):4102'
+      url: https://doi.org/10.2903/j.efsa.2015.4102
+      publisher: EFSA
+      accessed: 2026-12-06
+- id: ginseng_diabetes
+  scope: { ingredient: panax_ginseng }
+  kind: monograph
+  text: { cs: 'Diabetici by se měli před užitím poradit s lékařem; ženšen může mírně snižovat hladinu cukru v krvi.' }
+  order: 120
+  status: draft
+  sources:
+    - title: 'WHO monographs on selected medicinal plants, vol. 1 (1999), Radix Ginseng, Precautions'
+      url: https://iris.who.int/handle/10665/42052
+      publisher: other
+      accessed: 2026-12-06
+- id: ginseng_duration
+  scope: { ingredient: panax_ginseng }
+  kind: monograph
+  text: { cs: 'Neužívejte déle než 3 měsíce v kuse.' }
+  order: 130
+  status: draft
+  sources:
+    - title: 'EMA HMPC: European Union herbal monograph on Panax ginseng C.A.Mey., radix, EMA/HMPC/27744/2023, Rev. 1, 29. 5. 2024, bod 4.2'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+- id: storage
+  scope: storage
+  kind: implementing
+  text: { cs: 'Skladujte v suchu a chladu, v uzavřené nádobě.' }
+  order: 140
+  status: draft
+  sources:
+    - title: 'Nařízení Evropského parlamentu a Rady (EU) č. 1169/2011 o poskytování informací o potravinách spotřebitelům, čl. 9 odst. 1 písm. g)'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02011R1169-20250401
+      publisher: EU
+      accessed: 2026-12-06
+- id: home_made
+  scope: general
+  kind: implementing
+  text: { cs: 'Připraveno doma pro vlastní potřebu. Není určeno k prodeji ani předání.' }
+  order: 150
+  status: draft
+  sources:
+    - title: 'Nařízení Evropského parlamentu a Rady (ES) č. 178/2002, kterým se stanoví obecné zásady a požadavky potravinového práva, čl. 1 odst. 3 a čl. 3 bod 8'
+      url: https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:32002R0178
+      publisher: EU
+      accessed: 2026-12-06
+    - title: 'SZPI: Vodítko pro výrobce a prodejce potravin vyráběných v domácnosti a prodávaných z domu a pro poskytování potravin v rámci obecních, kulturních, sportovních a dobročinných akcí a jiných setkání malého rozsahu, 2. 5. 2017, oddíl 1 Úvod'
+      url: https://www.szpi.gov.cz/soubor/prilohy-priloha-k-voditkum-pdf.aspx
+      publisher: CZ
+      accessed: 2026-12-06

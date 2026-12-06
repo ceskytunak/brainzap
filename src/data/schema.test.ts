@@ -182,17 +182,19 @@ describe('parseDataset strictness and gaps', () => {
     expect(() => parseDataset(c)).toThrow(/Too small: expected number to be >0\n\s+→ at modules\[0\]\.ingredients\[0\]\.mgPerServing/);
   });
 
-  test('listDrafts covers all four collections', () => {
+  test('listDrafts covers all five collections', () => {
     const data = clone();
     data.capsules[0]!.status = 'draft';
     data.modules[0]!.status = 'draft';
     data.bases[0]!.status = 'draft';
     data.ingredients[0]!.status = 'draft';
+    data.warnings[0]!.status = 'draft';
     expect(listDrafts(data)).toEqual([
       'ingredient:caffeine_anhydrous',
       'base:easy',
       'module:b_vitamins',
       'capsule:0',
+      'warning:caffeine_statement',
     ]);
   });
 });
@@ -317,5 +319,63 @@ describe('review M5: no active rounds to 0 in a batch', () => {
     expect(() => parseDataset(data)).not.toThrow();
     ginseng(data).mgPerServing = 0.09;
     expect(() => parseDataset(data)).toThrow(/less than 1 mg in a batch of 10 servings/);
+  });
+});
+
+describe('spec 13.3: label warnings', () => {
+  const raw = () => clone() as any;
+  const warning = (data: any, id: string) => data.warnings.find((w: any) => w.id === id);
+
+  test('the fixture has general, caffeine, storage and ingredient-scoped warnings', () => {
+    const scopes = fixtureDataset.warnings.map((w) => w.scope);
+    expect(scopes).toEqual(expect.arrayContaining(['general', 'caffeine', 'storage', { ingredient: 'panax_ginseng' }]));
+  });
+  test('accepts a module-scoped warning', () => {
+    const data = raw();
+    data.warnings.push({ ...structuredClone(data.warnings[0]), id: 'bacopa_note', scope: { module: 'bacopa' } });
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+  test('rejects an unknown scope', () => {
+    const data = raw();
+    warning(data, 'caffeine_statement').scope = 'pregnancy';
+    expect(() => parseDataset(data)).toThrow(/warnings\[\d+\]\.scope/);
+    warning(data, 'caffeine_statement').scope = { base: 'easy' };
+    expect(() => parseDataset(data)).toThrow(/warnings\[\d+\]\.scope/);
+  });
+  test('rejects a scope that names an unknown ingredient or module', () => {
+    const data = raw();
+    warning(data, 'ginseng_duration').scope = { ingredient: 'unicorn_dust' };
+    expect(() => parseDataset(data)).toThrow(/unknown ingredient "unicorn_dust"/);
+    warning(data, 'ginseng_duration').scope = { module: 'unicorn_module' };
+    expect(() => parseDataset(data)).toThrow(/unknown module "unicorn_module"/);
+  });
+  test('rejects an unknown kind', () => {
+    const data = raw();
+    warning(data, 'caffeine_statement').kind = 'advice';
+    expect(() => parseDataset(data)).toThrow(/warnings\[\d+\]\.kind/);
+  });
+  test('rejects a misspelled key and a blank text', () => {
+    const data = raw();
+    warning(data, 'caffeine_statement').texts = warning(data, 'caffeine_statement').text;
+    expect(() => parseDataset(data)).toThrow(/texts/);
+    const blank = raw();
+    warning(blank, 'caffeine_statement').text.cs = '  ';
+    expect(() => parseDataset(blank)).toThrow(/Too small: expected string to have >=1 characters\n\s+→ at warnings\[\d+\]\.text\.cs/);
+  });
+  test('rejects a duplicate warning id', () => {
+    const data = raw();
+    data.warnings.push(structuredClone(data.warnings[0]));
+    expect(() => parseDataset(data)).toThrow(/duplicate id "caffeine_statement"/);
+  });
+  test('rejects an approved warning without sources', () => {
+    const data = raw();
+    warning(data, 'caffeine_statement').sources = [];
+    expect(() => parseDataset(data)).toThrow(/approved entries need at least one source/);
+  });
+  test('a draft warning blocks the production gate', () => {
+    const data = clone();
+    data.warnings.find((w) => w.id === 'ginseng_duration')!.status = 'draft';
+    expect(listDrafts(data)).toEqual(['warning:ginseng_duration']);
+    expect(() => assertNoDrafts(data)).toThrow('Production build refused: unapproved data entries: warning:ginseng_duration');
   });
 });

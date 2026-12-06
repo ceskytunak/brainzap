@@ -159,6 +159,29 @@ export const capsuleSchema = z
   .superRefine(requireSourcesWhenApproved);
 export type Capsule = z.infer<typeof capsuleSchema>;
 
+/**
+ * A label warning (spec 13). `kind` is for the owner's review and is never printed:
+ * regulatory = verbatim legal text; implementing = our wording of a legal requirement
+ * that sets no fixed text; monograph = our translation of a monograph.
+ */
+export const warningSchema = z
+  .strictObject({
+    id: idSchema,
+    /** general, caffeine and storage warnings are always printed; the others only with that ingredient or module. */
+    scope: z.union([
+      z.enum(['general', 'caffeine', 'storage']),
+      z.strictObject({ ingredient: idSchema }),
+      z.strictObject({ module: idSchema }),
+    ]),
+    kind: z.enum(['regulatory', 'implementing', 'monograph']),
+    text: localizedTextSchema,
+    /** Position on the label, ascending. */
+    order: z.number(),
+    ...provenance,
+  })
+  .superRefine(requireSourcesWhenApproved);
+export type LabelWarning = z.infer<typeof warningSchema>;
+
 const SHARE_SUM_TOLERANCE = 1e-9;
 
 export const datasetSchema = z
@@ -167,9 +190,10 @@ export const datasetSchema = z
     bases: z.array(baseSchema).min(1),
     modules: z.array(moduleSchema),
     capsules: z.array(capsuleSchema).min(1),
+    warnings: z.array(warningSchema),
   })
   .superRefine((data, ctx) => {
-    for (const key of ['ingredients', 'bases', 'modules', 'capsules'] as const) {
+    for (const key of ['ingredients', 'bases', 'modules', 'capsules', 'warnings'] as const) {
       const seen = new Set<string>();
       data[key].forEach((entry, index) => {
         if (seen.has(entry.id)) {
@@ -269,6 +293,18 @@ export const datasetSchema = z
       });
       expectUnique(module.ingredients.map((entry) => entry.ingredient), ['modules', m, 'ingredients']);
     });
+
+    const moduleIds = new Set(data.modules.map((m) => m.id));
+    data.warnings.forEach((warning, w) => {
+      const scope = warning.scope;
+      if (typeof scope === 'string') return;
+      if ('ingredient' in scope && !roleOf.has(scope.ingredient)) {
+        ctx.addIssue({ code: 'custom', path: ['warnings', w, 'scope', 'ingredient'], message: `unknown ingredient "${scope.ingredient}"` });
+      }
+      if ('module' in scope && !moduleIds.has(scope.module)) {
+        ctx.addIssue({ code: 'custom', path: ['warnings', w, 'scope', 'module'], message: `unknown module "${scope.module}"` });
+      }
+    });
   });
 export type Dataset = z.infer<typeof datasetSchema>;
 
@@ -286,6 +322,7 @@ export function listDrafts(data: Dataset): string[] {
     ...data.bases.filter((e) => e.status === 'draft').map((e) => `base:${e.id}`),
     ...data.modules.filter((e) => e.status === 'draft').map((e) => `module:${e.id}`),
     ...data.capsules.filter((e) => e.status === 'draft').map((e) => `capsule:${e.id}`),
+    ...data.warnings.filter((e) => e.status === 'draft').map((e) => `warning:${e.id}`),
   ];
 }
 

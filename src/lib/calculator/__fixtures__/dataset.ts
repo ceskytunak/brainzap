@@ -51,4 +51,10 @@ export const fixtureDataset: Dataset = {
     { id: '0', volumeMl: 0.68, ...approved() },
     { id: '00', volumeMl: 0.95, ...approved() },
   ],
+  warnings: [
+    { id: 'caffeine_statement', scope: 'caffeine', kind: 'regulatory', text: { cs: 'Obsahuje kofein (test).' }, order: 1, ...approved() },
+    { id: 'dose_not_exceed', scope: 'general', kind: 'implementing', text: { cs: 'Nepřekračujte dávku (test).' }, order: 2, ...approved() },
+    { id: 'keep_from_children', scope: 'storage', kind: 'implementing', text: { cs: 'Mimo dosah dětí (test).' }, order: 3, ...approved() },
+    { id: 'ginseng_duration', scope: { ingredient: 'panax_ginseng' }, kind: 'monograph', text: { cs: 'Nejvýše 3 měsíce (test).' }, order: 4, ...approved() },
+  ],
 };
