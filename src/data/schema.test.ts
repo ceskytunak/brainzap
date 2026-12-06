@@ -68,3 +68,128 @@ describe('drafts', () => {
     expect(() => assertNoDrafts(data)).toThrow('Production build refused: unapproved data entries: module:ginseng');
   });
 });
+
+describe('parseDataset strictness and gaps', () => {
+  test('rejects a misspelled key on a module ingredient', () => {
+    const data = clone();
+    const entry = data.modules[0]!.ingredients[0]! as Record<string, unknown>;
+    delete entry.ulMgPerDay;
+    entry.ulMgPerday = 12;
+    expect(() => parseDataset(data)).toThrow(/ulMgPerday/);
+  });
+
+  test('rejects an unknown top-level key', () => {
+    const data = { ...clone(), extra: [] };
+    expect(() => parseDataset(data)).toThrow(/extra/);
+  });
+
+  test('rejects caffeineMgPerG on a non-caffeine ingredient', () => {
+    const data = clone();
+    data.ingredients[3]!.caffeineMgPerG = { min: 1, max: 2 };
+    expect(() => parseDataset(data)).toThrow(/only caffeine_source ingredients may declare caffeineMgPerG/);
+  });
+
+  test('gives a clear message for an unquoted capsule id', () => {
+    const data = clone();
+    (data.capsules[0] as unknown as Record<string, unknown>).id = 0;
+    expect(() => parseDataset(data)).toThrow(/capsule ids must be quoted strings: "0" or "00"/);
+  });
+
+  test('rejects an ingredient listed twice in a base', () => {
+    const data = clone();
+    data.bases[0]!.caffeineShare = [
+      { ingredient: 'caffeine_anhydrous', share: 0.5 },
+      { ingredient: 'caffeine_anhydrous', share: 0.5 },
+    ];
+    expect(() => parseDataset(data)).toThrow(/ingredient "caffeine_anhydrous" listed twice/);
+  });
+
+  test('rejects an ingredient listed twice in a module', () => {
+    const data = clone();
+    data.modules[0]!.ingredients.push(structuredClone(data.modules[0]!.ingredients[0]!));
+    expect(() => parseDataset(data)).toThrow(/ingredient "vitamin_b6" listed twice/);
+  });
+
+  test('rejects empty bases, capsules and ingredients but allows empty modules', () => {
+    for (const key of ['bases', 'capsules', 'ingredients'] as const) {
+      const data = clone();
+      data[key] = [];
+      expect(() => parseDataset(data)).toThrow();
+    }
+    const data = clone();
+    data.modules = [];
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+
+  test('rejects a non-http source url', () => {
+    const data = clone();
+    data.ingredients[0]!.sources[0]!.url = 'javascript:alert(1)';
+    expect(() => parseDataset(data)).toThrow();
+  });
+
+  test('rejects a blank name', () => {
+    const data = clone();
+    data.ingredients[0]!.name.cs = '   ';
+    expect(() => parseDataset(data)).toThrow();
+  });
+
+  test('rejects an id that is not lower_snake_case', () => {
+    const data = clone();
+    data.modules[0]!.id = 'B-Vitamins';
+    expect(() => parseDataset(data)).toThrow(/lower_snake_case/);
+  });
+
+  test('rejects a role mismatch in a module', () => {
+    const data = clone();
+    data.modules[0]!.ingredients[0]!.ingredient = 'matcha';
+    expect(() => parseDataset(data)).toThrow(/has role caffeine_source, expected module_active/);
+  });
+
+  test('rejects a role mismatch in caffeineShare', () => {
+    const data = clone();
+    data.bases[0]!.caffeineShare[0]!.ingredient = 'beetroot';
+    expect(() => parseDataset(data)).toThrow(/has role filler, expected caffeine_source/);
+  });
+
+  test('accepts shares 0.1 + 0.2 + 0.7', () => {
+    const data = clone();
+    data.bases[0]!.caffeineShare = [
+      { ingredient: 'caffeine_anhydrous', share: 0.1 },
+      { ingredient: 'matcha', share: 0.2 },
+      { ingredient: 'guarana', share: 0.7 },
+    ];
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+
+  test('rejects a duplicate ingredient id', () => {
+    const data = clone();
+    data.ingredients.push(structuredClone(data.ingredients[0]!));
+    expect(() => parseDataset(data)).toThrow(/duplicate id "caffeine_anhydrous"/);
+  });
+
+  test('rejects zero share, volumeMl and mgPerServing', () => {
+    const a = clone();
+    a.bases[0]!.caffeineShare[0]!.share = 0;
+    expect(() => parseDataset(a)).toThrow();
+    const b = clone();
+    b.capsules[0]!.volumeMl = 0;
+    expect(() => parseDataset(b)).toThrow();
+    const c = clone();
+    c.modules[0]!.ingredients[0]!.mgPerServing = 0;
+    expect(() => parseDataset(c)).toThrow();
+  });
+
+  test('listDrafts covers all four collections', () => {
+    const data = clone();
+    data.capsules[0]!.status = 'draft';
+    data.modules[0]!.status = 'draft';
+    data.bases[0]!.status = 'draft';
+    data.ingredients[0]!.status = 'draft';
+    expect(listDrafts(data)).toEqual([
+      'ingredient:caffeine_anhydrous',
+      'base:easy',
+      'module:b_vitamins',
+      'capsule:0',
+    ]);
+  });
+});

@@ -17,14 +17,14 @@ export type ScreeningFlag = z.infer<typeof screeningFlagSchema>;
 
 const idSchema = z.string().regex(/^[a-z0-9_]+$/, 'ids are lower_snake_case');
 
-const localizedTextSchema = z.object({
-  cs: z.string().min(1),
-  en: z.string().min(1).optional(),
+const localizedTextSchema = z.strictObject({
+  cs: z.string().trim().min(1),
+  en: z.string().trim().min(1).optional(),
 });
 
-export const sourceSchema = z.object({
-  title: z.string().min(1),
-  url: z.url(),
+export const sourceSchema = z.strictObject({
+  title: z.string().trim().min(1),
+  url: z.httpUrl(),
   publisher: z.enum(['EFSA', 'EU', 'EMA', 'PubMed', 'CZ', 'other']),
   accessed: z.iso.date(),
 });
@@ -53,12 +53,12 @@ function requireSourcesWhenApproved(
 }
 
 export const ingredientSchema = z
-  .object({
+  .strictObject({
     id: idSchema,
     name: localizedTextSchema,
     role: z.enum(['caffeine_source', 'filler', 'module_active']),
     caffeineMgPerG: z
-      .object({ min: z.number().nonnegative(), max: z.number().positive() })
+      .strictObject({ min: z.number().nonnegative(), max: z.number().positive() })
       .refine((r) => r.min <= r.max, 'caffeineMgPerG.min must be <= max')
       .optional(),
     bulkDensityGPerMl: z.number().positive(),
@@ -69,17 +69,24 @@ export const ingredientSchema = z
     if (ingredient.role === 'caffeine_source' && ingredient.caffeineMgPerG === undefined) {
       ctx.addIssue({ code: 'custom', path: ['caffeineMgPerG'], message: 'caffeine sources need caffeineMgPerG' });
     }
+    if (ingredient.role !== 'caffeine_source' && ingredient.caffeineMgPerG !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['caffeineMgPerG'],
+        message: 'only caffeine_source ingredients may declare caffeineMgPerG',
+      });
+    }
   });
 export type Ingredient = z.infer<typeof ingredientSchema>;
 
 export const baseSchema = z
-  .object({
+  .strictObject({
     id: idSchema,
     name: localizedTextSchema,
     /** Ingredient that fills the capsule volume left after the actives. */
     filler: idSchema,
     caffeineShare: z
-      .array(z.object({ ingredient: idSchema, share: z.number().positive().max(1) }))
+      .array(z.strictObject({ ingredient: idSchema, share: z.number().positive().max(1) }))
       .min(1),
     ...provenance,
   })
@@ -87,12 +94,12 @@ export const baseSchema = z
 export type Base = z.infer<typeof baseSchema>;
 
 export const moduleSchema = z
-  .object({
+  .strictObject({
     id: idSchema,
     name: localizedTextSchema,
     ingredients: z
       .array(
-        z.object({
+        z.strictObject({
           ingredient: idSchema,
           mgPerServing: z.number().positive(),
           /** EFSA tolerable upper intake level for this ingredient, if one exists. */
@@ -107,8 +114,8 @@ export const moduleSchema = z
 export type Module = z.infer<typeof moduleSchema>;
 
 export const capsuleSchema = z
-  .object({
-    id: z.enum(['0', '00']),
+  .strictObject({
+    id: z.enum(['0', '00'], { error: 'capsule ids must be quoted strings: "0" or "00"' }),
     volumeMl: z.number().positive(),
     ...provenance,
   })
@@ -118,11 +125,11 @@ export type Capsule = z.infer<typeof capsuleSchema>;
 const SHARE_SUM_TOLERANCE = 1e-9;
 
 export const datasetSchema = z
-  .object({
-    ingredients: z.array(ingredientSchema),
-    bases: z.array(baseSchema),
+  .strictObject({
+    ingredients: z.array(ingredientSchema).min(1),
+    bases: z.array(baseSchema).min(1),
     modules: z.array(moduleSchema),
-    capsules: z.array(capsuleSchema),
+    capsules: z.array(capsuleSchema).min(1),
   })
   .superRefine((data, ctx) => {
     for (const key of ['ingredients', 'bases', 'modules', 'capsules'] as const) {
@@ -135,7 +142,17 @@ export const datasetSchema = z
       });
     }
 
-    const roleOf = new Map(data.ingredients.map((i) => [i.id, i.role]));
+    const roleOf = new Map<string, Ingredient['role']>();
+    for (const i of data.ingredients) if (!roleOf.has(i.id)) roleOf.set(i.id, i.role);
+    const expectUnique = (ids: string[], basePath: (string | number)[]) => {
+      const seen = new Set<string>();
+      ids.forEach((id, index) => {
+        if (seen.has(id)) {
+          ctx.addIssue({ code: 'custom', path: [...basePath, index, 'ingredient'], message: `ingredient "${id}" listed twice` });
+        }
+        seen.add(id);
+      });
+    };
     const expectRole = (id: string, role: Ingredient['role'], path: (string | number)[]) => {
       const actual = roleOf.get(id);
       if (actual === undefined) {
@@ -150,17 +167,19 @@ export const datasetSchema = z
       base.caffeineShare.forEach((entry, s) =>
         expectRole(entry.ingredient, 'caffeine_source', ['bases', b, 'caffeineShare', s, 'ingredient']),
       );
+      expectUnique(base.caffeineShare.map((entry) => entry.ingredient), ['bases', b, 'caffeineShare']);
       const sum = base.caffeineShare.reduce((total, entry) => total + entry.share, 0);
       if (Math.abs(sum - 1) > SHARE_SUM_TOLERANCE) {
         ctx.addIssue({ code: 'custom', path: ['bases', b, 'caffeineShare'], message: `shares sum to ${sum}, expected 1` });
       }
     });
 
-    data.modules.forEach((module, m) =>
+    data.modules.forEach((module, m) => {
       module.ingredients.forEach((entry, e) =>
         expectRole(entry.ingredient, 'module_active', ['modules', m, 'ingredients', e, 'ingredient']),
-      ),
-    );
+      );
+      expectUnique(module.ingredients.map((entry) => entry.ingredient), ['modules', m, 'ingredients']);
+    });
   });
 export type Dataset = z.infer<typeof datasetSchema>;
 
