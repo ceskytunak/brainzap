@@ -115,7 +115,7 @@ export type Module = z.infer<typeof moduleSchema>;
 
 export const capsuleSchema = z
   .strictObject({
-    id: z.enum(['0', '00'], { error: 'capsule ids must be quoted strings: "0" or "00"' }),
+    id: z.enum(['0', '00'], { error: 'capsule id must be the string "0" or "00" (quote it in YAML)' }),
     volumeMl: z.number().positive(),
     ...provenance,
   })

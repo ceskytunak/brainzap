@@ -92,7 +92,7 @@ describe('parseDataset strictness and gaps', () => {
   test('gives a clear message for an unquoted capsule id', () => {
     const data = clone();
     (data.capsules[0] as unknown as Record<string, unknown>).id = 0;
-    expect(() => parseDataset(data)).toThrow(/capsule ids must be quoted strings: "0" or "00"/);
+    expect(() => parseDataset(data)).toThrow(/capsule id must be the string "0" or "00" \(quote it in YAML\)/);
   });
 
   test('rejects an ingredient listed twice in a base', () => {
@@ -114,7 +114,9 @@ describe('parseDataset strictness and gaps', () => {
     for (const key of ['bases', 'capsules', 'ingredients'] as const) {
       const data = clone();
       data[key] = [];
-      expect(() => parseDataset(data)).toThrow();
+      expect(() => parseDataset(data)).toThrow(
+        new RegExp(`Too small: expected array to have >=1 items\\n\\s+→ at ${key}\\n?`),
+      );
     }
     const data = clone();
     data.modules = [];
@@ -124,13 +126,13 @@ describe('parseDataset strictness and gaps', () => {
   test('rejects a non-http source url', () => {
     const data = clone();
     data.ingredients[0]!.sources[0]!.url = 'javascript:alert(1)';
-    expect(() => parseDataset(data)).toThrow();
+    expect(() => parseDataset(data)).toThrow(/Invalid URL\n\s+→ at ingredients\[0\]\.sources\[0\]\.url/);
   });
 
   test('rejects a blank name', () => {
     const data = clone();
     data.ingredients[0]!.name.cs = '   ';
-    expect(() => parseDataset(data)).toThrow();
+    expect(() => parseDataset(data)).toThrow(/Too small: expected string to have >=1 characters\n\s+→ at ingredients\[0\]\.name\.cs/);
   });
 
   test('rejects an id that is not lower_snake_case', () => {
@@ -170,13 +172,14 @@ describe('parseDataset strictness and gaps', () => {
   test('rejects zero share, volumeMl and mgPerServing', () => {
     const a = clone();
     a.bases[0]!.caffeineShare[0]!.share = 0;
-    expect(() => parseDataset(a)).toThrow();
+    a.bases[0]!.caffeineShare[1]!.share = 0.95;
+    expect(() => parseDataset(a)).toThrow(/Too small: expected number to be >0\n\s+→ at bases\[0\]\.caffeineShare\[0\]\.share/);
     const b = clone();
     b.capsules[0]!.volumeMl = 0;
-    expect(() => parseDataset(b)).toThrow();
+    expect(() => parseDataset(b)).toThrow(/Too small: expected number to be >0\n\s+→ at capsules\[0\]\.volumeMl/);
     const c = clone();
     c.modules[0]!.ingredients[0]!.mgPerServing = 0;
-    expect(() => parseDataset(c)).toThrow();
+    expect(() => parseDataset(c)).toThrow(/Too small: expected number to be >0\n\s+→ at modules\[0\]\.ingredients\[0\]\.mgPerServing/);
   });
 
   test('listDrafts covers all four collections', () => {
