@@ -109,9 +109,9 @@ describe('validateInput: form choice (spec 12.5)', () => {
     expect(errs({ confirmedDefaults: ['panax_ginseng'] })).toEqual([]);
     expect(errs({ overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] })).toEqual([]);
   });
-  test('both the confirmed default and an override is not_overridable', () => {
+  test('both the confirmed default and an override is conflicting_choice (review F3)', () => {
     expect(errs({ confirmedDefaults: ['panax_ginseng'], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] })).toEqual([
-      { field: 'overrides', code: 'not_overridable', ingredientId: 'panax_ginseng' },
+      { field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' },
     ]);
   });
   test('a confirmed default that is not a formChoiceRequired ingredient of the base is not_overridable', () => {

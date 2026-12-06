@@ -36,7 +36,15 @@ export type InputField = keyof CalculatorInput;
 
 export interface InputError {
   field: InputField;
-  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate' | 'not_overridable' | 'form_choice_missing';
+  code:
+    | 'out_of_range'
+    | 'not_integer'
+    | 'unknown_id'
+    | 'duplicate'
+    | 'not_overridable'
+    | 'form_choice_missing'
+    /** Both the confirmed default powder and a label value for the same ingredient (spec 12.5). */
+    | 'conflicting_choice';
   /** The ingredient an `overrides` or `confirmedDefaults` error is about, when the input named one. */
   ingredientId?: string;
 }

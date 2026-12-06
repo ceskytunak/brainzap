@@ -5,15 +5,28 @@ import type { CalculatorInput, IngredientOverride, InputError } from './types';
 const OVERRIDE_KEYS = ['ingredientId', 'caffeinePercent', 'extractRatio'] as const;
 
 /**
+ * A fresh plain array with the entries of `raw`, read by index: `length` once, each own index once.
+ * No method of `raw` is called, so neither a species subclass nor an own `map`/`find` can supply
+ * other values than the ones validated (review F2). A hole becomes `undefined`.
+ */
+function ownEntries(raw: unknown[]): unknown[] {
+  const copy: unknown[] = [];
+  const length = raw.length;
+  for (let i = 0; i < length; i++) copy.push(Object.hasOwn(raw, i) ? raw[i] : undefined);
+  return copy;
+}
+
+/**
  * Plain copies of the label values, read once and from own properties only, so neither a getter
- * nor a polluted prototype can make the validated value differ from the computed one (review M1).
+ * nor a polluted prototype can make the validated value differ from the computed one (review M1, F2).
  * `undefined` means no overrides; any other non-array is `null`. The copies are NOT validated:
  * a field is present only if the entry had it as an own property with a defined value.
  */
 export function ownOverrides(raw: unknown): IngredientOverride[] | null {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) return null;
-  return raw.map((entry: unknown) => {
+  const copies: IngredientOverride[] = [];
+  for (const entry of ownEntries(raw)) {
     const copy: Record<string, unknown> = {};
     if (typeof entry === 'object' && entry !== null) {
       for (const key of OVERRIDE_KEYS) {
@@ -22,8 +35,40 @@ export function ownOverrides(raw: unknown): IngredientOverride[] | null {
         if (value !== undefined) copy[key] = value;
       }
     }
-    return copy as unknown as IngredientOverride;
-  });
+    copies.push(copy as unknown as IngredientOverride);
+  }
+  return copies;
+}
+
+/** A list field of the input: a fresh plain copy of an array, any other value as it was read. */
+const ownList = (raw: unknown): unknown => (Array.isArray(raw) ? ownEntries(raw) : raw);
+
+/**
+ * The input read exactly once: every top-level field once, the lists copied into fresh arrays and
+ * the overrides into plain copies. `calculate` validates and computes this snapshot only (review F2).
+ * The values are NOT validated; malformed ones are kept so validation can reject them.
+ */
+export interface InputSnapshot {
+  input: CalculatorInput;
+  /** `null` when the raw overrides were not an array. */
+  overrides: IngredientOverride[] | null;
+}
+
+export function snapshotInput(raw: CalculatorInput): InputSnapshot {
+  const overrides = ownOverrides(raw.overrides);
+  const input = {
+    weightKg: raw.weightKg,
+    mode: raw.mode,
+    tolerance: raw.tolerance,
+    screening: ownList(raw.screening),
+    baseId: raw.baseId,
+    moduleIds: ownList(raw.moduleIds),
+    capsuleSize: raw.capsuleSize,
+    batchServings: raw.batchServings,
+    overrides: overrides ?? undefined,
+    confirmedDefaults: ownList(raw.confirmedDefaults),
+  } as CalculatorInput;
+  return { input, overrides };
 }
 
 /** A field of an `ownOverrides` copy; never falls through to the prototype. */
@@ -32,10 +77,11 @@ export function overrideField<K extends keyof IngredientOverride>(entry: Ingredi
 }
 
 export function validateInput(input: CalculatorInput, data: Dataset): InputError[] {
-  return validateWithOverrides(input, ownOverrides(input.overrides), data);
+  const snapshot = snapshotInput(input);
+  return validateWithOverrides(snapshot.input, snapshot.overrides, data);
 }
 
-/** `overrides` must come from `ownOverrides`; `calculate` passes the same copies it computes with. */
+/** `input` and `overrides` must come from `snapshotInput`; `calculate` passes the same snapshot it computes with. */
 export function validateWithOverrides(
   input: CalculatorInput,
   overrides: IngredientOverride[] | null,
@@ -122,7 +168,7 @@ export function validateWithOverrides(
       const isConfirmed = confirmedIds.has(id);
       const isOverridden = overridden.has(id);
       if (!isConfirmed && !isOverridden) report('overrides', 'form_choice_missing', id);
-      else if (isConfirmed && isOverridden) report('overrides', 'not_overridable', id);
+      else if (isConfirmed && isOverridden) report('overrides', 'conflicting_choice', id);
     }
   }
 

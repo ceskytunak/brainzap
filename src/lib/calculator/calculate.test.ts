@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { fixtureDataset } from './__fixtures__/dataset';
 import { calculate, maxWholeUnits } from './calculate';
 import { FILL_FACTOR, MG_PER_KG } from './constants';
-import type { CalculatorInput, CalculatorResult } from './types';
+import type { CalculatorInput, CalculatorResult, IngredientOverride } from './types';
 
 const baseInput: CalculatorInput = {
   weightKg: 80,
@@ -392,5 +392,83 @@ describe('calculate: label values are read once, from own properties (review M1)
     } finally {
       delete proto.caffeinePercent;
     }
+  });
+});
+
+describe('calculate: validates and computes one snapshot (review F2)', () => {
+  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng' };
+  const plainOk = (input: CalculatorInput) => {
+    const outcome = calculate(input, fixtureDataset);
+    expect(outcome.kind).toBe('ok');
+    return outcome;
+  };
+
+  test('a species subclass whose find returns NaN cannot reach the computation', () => {
+    class FindNaN<T> extends Array<T> {
+      override find(): any {
+        return { ingredientId: 'caffeine_anhydrous', caffeinePercent: Number.NaN };
+      }
+    }
+    const overrides = new FindNaN<IngredientOverride>();
+    overrides.push({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 });
+    const expected = plainOk({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }] });
+    // Computed from the validated 99 %, exactly as for a plain array; never ok with NaN.
+    expect(calculate({ ...baseInput, overrides }, fixtureDataset)).toEqual(expected);
+  });
+
+  test('an own map that yields a NaN-returning find cannot reach the computation', () => {
+    const overrides = [{ ingredientId: 'panax_ginseng', extractRatio: 4 }];
+    let mapCalls = 0;
+    Object.defineProperty(overrides, 'map', {
+      value: () => {
+        mapCalls += 1;
+        return Object.assign([{ ingredientId: 'panax_ginseng', extractRatio: 4 }], {
+          find: () => ({ ingredientId: 'panax_ginseng', extractRatio: Number.NaN }),
+        });
+      },
+    });
+    const expected = plainOk({ ...g, overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
+    expect(calculate({ ...g, overrides }, fixtureDataset)).toEqual(expected);
+    expect(mapCalls).toBe(0);
+  });
+
+  test('a weightKg getter that returns 80 and then NaN is read once', () => {
+    let reads = 0;
+    const input = {
+      ...baseInput,
+      get weightKg() {
+        reads += 1;
+        return reads === 1 ? 80 : Number.NaN;
+      },
+    };
+    const outcome = calculate(input, fixtureDataset);
+    expect(reads).toBe(1);
+    expect(outcome).toEqual(plainOk(baseInput));
+  });
+
+  test('a moduleIds getter cannot swap a validated list for an unknown id', () => {
+    let reads = 0;
+    const input = {
+      ...baseInput,
+      get moduleIds() {
+        reads += 1;
+        return reads === 1 ? [] : ['nope'];
+      },
+    };
+    expect(calculate(input, fixtureDataset)).toEqual(plainOk(baseInput));
+    expect(reads).toBe(1);
+  });
+
+  test('a non-finite amount fails closed instead of returning ok', () => {
+    // Schema-valid but extreme data: 1.7e308 mg per serving fits by volume, the batch overflows to Infinity.
+    const data = structuredClone(fixtureDataset);
+    data.ingredients.find((i) => i.id === 'vitamin_b6')!.bulkDensityGPerMl = 1e308;
+    const entry = data.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!;
+    entry.mgPerServing = 1.7e308;
+    delete entry.ulMgPerDay;
+    expect(calculate({ ...baseInput, moduleIds: ['b_vitamins'] }, data)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
+    });
   });
 });

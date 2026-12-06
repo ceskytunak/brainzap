@@ -72,12 +72,13 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
   const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
   const isInvalid = (field: InputField) => errors.some((e) => e.field === field && e.ingredientId === undefined);
   const errorId = (field: InputField) => (isInvalid(field) ? `${idPrefix}-error-${field}` : undefined);
+  const isChoiceCode = (e: InputError) => e.code === 'form_choice_missing' || e.code === 'conflicting_choice';
   /** Errors about the form choice itself, shown on the radios. */
   const choiceErrors = (id: string) =>
-    errors.filter((e) => e.ingredientId === id && (e.code === 'form_choice_missing' || e.field === 'confirmedDefaults'));
+    errors.filter((e) => e.ingredientId === id && (isChoiceCode(e) || e.field === 'confirmedDefaults'));
   /** Errors about the typed label value, shown on its text field. */
   const valueErrors = (id: string) =>
-    errors.filter((e) => e.ingredientId === id && e.field === 'overrides' && e.code !== 'form_choice_missing');
+    errors.filter((e) => e.ingredientId === id && e.field === 'overrides' && !isChoiceCode(e));
   const describedBy = (list: InputError[]) => list.map((e) => errorElementId(idPrefix, e)).join(' ') || undefined;
 
   // A rejected optional label value must be visible, so the details open when one is flagged.

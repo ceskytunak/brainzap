@@ -11,7 +11,7 @@ import {
   TOLERANCE_FACTOR,
 } from './constants';
 import type { BatchLine, CalculatorInput, CalculatorOutcome, IngredientAmount, Warning } from './types';
-import { overrideField, ownOverrides, validateWithOverrides } from './validate';
+import { overrideField, snapshotInput, validateWithOverrides } from './validate';
 
 function byId<T extends { id: string }>(items: T[], id: string): T {
   const found = items.find((item) => item.id === id);
@@ -39,15 +39,18 @@ export function maxWholeUnits(limit: number, perUnit: number, cap: number): numb
 const floorTo2 = (value: number) => Math.floor(value * 100) / 100;
 const roundTo2 = (value: number) => Math.round(value * 100) / 100;
 
-export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutcome {
+export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorOutcome {
+  // 0. Read the input exactly once. Everything below, validation included, sees only this
+  //    snapshot, so a getter, a species subclass or an own method cannot make the validated
+  //    value differ from the computed one (review M1, F2).
+  const { input, overrides } = snapshotInput(rawInput);
+
   // 1. Safety screen comes first, before anything else is even validated.
   //    A malformed screening value fails closed.
   if (!Array.isArray(input.screening)) return { kind: 'blocked', flags: [] };
   if (input.screening.length > 0) return { kind: 'blocked', flags: [...input.screening] };
 
-  // 2. Never compute on invalid input. The label values are copied once, and the
-  //    same copies are validated and computed with (review M1).
-  const overrides = ownOverrides(input.overrides);
+  // 2. Never compute on invalid input.
   const errors = validateWithOverrides(input, overrides, data);
   if (errors.length > 0 || overrides === null) return { kind: 'invalid', errors };
 
@@ -146,6 +149,23 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
     const isCaffeine = ingredient(ingredientId).role === 'caffeine_source';
     return { ingredientId, grams: isCaffeine ? floorTo2(grams) : roundTo2(grams) };
   });
+
+  // 9. Fail closed: every number of an ok result must be finite. Validation should make this
+  //    unreachable; if extreme data or a missed input path gets here, the user sees an input
+  //    error instead of a recipe with NaN or Infinity in it. Returning `invalid` rather than
+  //    throwing keeps the UI on its normal error path (a throw would surface as a broken form).
+  const amounts = [
+    caffeineTargetMg,
+    caffeineMin,
+    caffeineMax,
+    capsulesPerServing,
+    maxServingsPerDay,
+    ...perServing.map((a) => a.mg),
+    ...perCapsule.map((a) => a.mg),
+    ...batch.map((b) => b.grams),
+    ...fixedActives.flatMap((f) => [f.mg, f.rootEquivalentMg, f.extractRatio]),
+  ];
+  if (!amounts.every(Number.isFinite)) return { kind: 'invalid', errors: [{ field: 'overrides', code: 'out_of_range' }] };
 
   const warnings: Warning[] = [];
   if (input.mode === 'max') warnings.push('max_mode');

@@ -467,3 +467,18 @@ describe('ingredient errors in the outcome view', () => {
     expect(document.body.textContent).not.toContain('{');
   });
 });
+
+describe('conflicting form choice (review F3)', () => {
+  test('the outcome view names the ingredient and asks for one form', () => {
+    render(
+      <CalculatorOutcomeView
+        outcome={{ kind: 'invalid', errors: [{ field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' }] }}
+        dataset={fixtureDataset}
+        locale="cs"
+        input={baseInput}
+        idPrefix="t"
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('Ženšen: zvolte buď prášek, nebo extrakt, ne obojí.');
+  });
+});

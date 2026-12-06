@@ -38,6 +38,7 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
     const ingredient = dataset.ingredients.find((i) => i.id === e.ingredientId);
     const name = nameOf(e.ingredientId);
     if (e.code === 'form_choice_missing') return t(locale, 'calc.invalid.form_choice_missing', { name });
+    if (e.code === 'conflicting_choice') return t(locale, 'calc.invalid.conflicting_choice', { name });
     if (e.field === 'overrides' && e.code === 'out_of_range') {
       const bounds = ingredient?.caffeineOverridePercent ?? ingredient?.extractRatioOverride;
       if (bounds !== undefined) {
