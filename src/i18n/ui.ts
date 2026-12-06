@@ -94,7 +94,26 @@ const cs = {
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
   'calc.warning.geometric_dilution':
     'Čistý kofein nejdřív důkladně promíchejte se zhruba stejným množstvím plnidla, pak přidávejte zbytek směsi postupně po menších dávkách a pokaždé promíchejte (postupné ředění). Jinak může část kapslí obsahovat násobek dávky kofeinu.',
-  'calc.warning.daily_limit_low': 'Kvůli limitům modulů užívejte nejvýše jednu dávku denně.',
+  'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
+  'calc.formChoice.legend': '{name}: jakou formu máte?',
+  'calc.formChoice.ratio.powder': 'Prášek ze sušeného kořene (běžná forma)',
+  'calc.formChoice.ratio.extract': 'Extrakt – zadám poměr z obalu',
+  'calc.formChoice.caffeine.powder': 'Prášek (běžný obsah kofeinu)',
+  'calc.formChoice.caffeine.extract': 'Extrakt – zadám % kofeinu z obalu',
+  'calc.override.legend': 'Údaje z obalu (nepovinné)',
+  'calc.override.intro':
+    'Pokud máte surovinu s jiným obsahem, než je běžný, opište údaj z obalu. Prázdné pole znamená výchozí hodnotu.',
+  'calc.override.caffeine': '{name}: obsah kofeinu v % (výchozí {min}–{max} %, povoleno {allowedMin}–{allowedMax} %)',
+  'calc.override.ratio': '{name}: poměr extraktu, např. 4 pro 4:1 (výchozí 1 = sušený kořen, povoleno {allowedMin}–{allowedMax})',
+  'calc.invalid.overrides': 'Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.',
+  'calc.invalid.form_choice_missing': 'Vyberte, jakou formu {name} máte.',
+  'calc.invalid.out_of_range.caffeine': '{name}: obsah kofeinu musí být číslo od {min} do {max} %.',
+  'calc.invalid.out_of_range.ratio': '{name}: poměr extraktu musí být číslo od {min} do {max}.',
+  'calc.invalid.not_overridable': '{name}: tento údaj z obalu nelze použít. Obnovte prosím stránku.',
+  'calc.result.labelValues': 'Použité údaje z obalu: {list}. Výsledek je přesný jen tak, jak přesný je údaj na obalu.',
+  'calc.result.labelValue.caffeine': '{name} {percent} % kofeinu',
+  'calc.result.labelValue.ratio': '{name} extrakt {ratio}:1',
+  'calc.result.fixedActive': '{name}: {mg} mg na dávku, odpovídá {rootMg} mg sušeného kořene.',
 } as const;
 
 export const ui = { cs } satisfies Record<Locale, Record<keyof typeof cs, string>>;
