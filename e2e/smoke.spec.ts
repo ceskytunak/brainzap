@@ -23,9 +23,11 @@ test('the calculator computes a blend in a real browser', async ({ page }) => {
   await expect(page.getByText(/Hmotnost a snášenlivost slouží jen ke kontrole bezpečnostních limitů/)).toBeVisible();
 });
 
-test('the modules page says modules are not offered in v3 (spec 14.5)', async ({ page }) => {
-  await page.goto('/moduly');
-  await expect(page.getByText(/se v současné verzi nenabízejí/)).toBeVisible();
+test('there is no modules page and no nav link to it (spec 14.5, owner 2026-12-07)', async ({ page }) => {
+  const response = await page.goto('/moduly');
+  expect(response?.status()).toBe(404);
+  await page.goto('/');
+  await expect(page.getByRole('navigation').getByRole('link', { name: /modul/i })).toHaveCount(0);
 });
 
 test('a mode too strong for the weight is reduced, not refused (spec 14.3)', async ({ page }) => {

@@ -15,7 +15,7 @@ celou šarži.
 - Denní maxima ženšenu (2000 mg sušeného kořene, vyhláška č. 58/2018 Sb.), nikotinamidu a
   vitaminu B6 hlídá kalkulačka stejně. U kofeinových surovin a ženšenu lze zadat údaj z obalu
   (obsah kofeinu v %, poměr extraktu); údaj z obalu mění jen hmotnost prášku, nikdy nezvýší dávku.
-- Volitelné moduly se v současné verzi nenabízejí.
+- Žádné volitelné moduly BrainZap! nenabízí.
 
 Web: https://brainzap.cybrainia.cz (plánovaná adresa, zatím nenasazeno)
 
@@ -40,7 +40,7 @@ npm run csp:hashes # vypíše CSP hashe inline skriptů a stylů z dist/ (po bui
 | `src/data/*.yaml` | Všechna čísla (ingredience, základ s recepturou, kapsle, upozornění; moduly jsou prázdné), validovaná zod schématem v `src/data/schema.ts` |
 | `src/lib/calculator/` | Výpočet směsi: čistá funkce bez UI, s unit a property testy |
 | `src/components/Calculator/` | React ostrov míchačky, jediný JavaScript na webu |
-| `src/content/` | Texty stránek v Markdownu. Stránky ingrediencí a modulů berou čísla z `src/data`, stránka Bezpečnost uvádí limity EFSA jako text |
+| `src/content/` | Texty stránek v Markdownu. Stránky ingrediencí berou čísla z `src/data`, stránka Bezpečnost uvádí limity EFSA jako text |
 | `docs/superpowers/` | Specifikace a implementační plány |
 | `legacy/` | Původní neověřený obsah z roku 2023, smaže se po migraci |
 

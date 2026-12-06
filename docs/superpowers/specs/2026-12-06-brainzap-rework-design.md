@@ -537,3 +537,4 @@ B12 vyřazen (vlastník, 2026-12-06): 9 µg na kapsli nelze doma navážit. B6 j
 
 ### 14.5 Moduly
 - Volitelné moduly (bacopa) se ve v3 nenabízejí. Do plné kapsle 00 se nevejdou. Návrat modulů je samostatné rozhodnutí.
+- Owner decision 2026-12-07: bacopa is out of the project permanently (like B12); no modules are offered.

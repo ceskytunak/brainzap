@@ -18,8 +18,7 @@ a to, jak snášíte kofein, míchačka používá jen ke kontrole bezpečnostn�
 limit překročila, míchačka sama sníží podíl účinné směsi a jasně to napíše. Podrobnosti jsou na
 stránkách [Jak plnit kapsle](/jak-plnit-kapsle) a [Bezpečnost](/bezpecnost).
 
-Volitelné moduly (třeba bakopa) se v současné verzi nenabízejí, protože se do plné kapsle už
-nevejdou.
+Žádné volitelné moduly BrainZap! nenabízí.
 
 ## Co je na něm otevřené
 
