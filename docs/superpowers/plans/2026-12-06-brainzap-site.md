@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-06-brainzap-rework-design.md`
 
+**Execution (2026-12-06):** subagent-driven, model approach **A (cheapest capable)**. Every task ships its code verbatim and verified, so implementers run on Sonnet; spec and code-quality reviewers run on the most capable model. Tiny, tightly coupled tasks are dispatched together as one unit: 1+2, 6+7, 8+9, 10+11 and 12+13+14.
+
 **This is plan 1 of 3.** Plan 2 (`2026-12-06-brainzap-content.md`) researches and approves the real data and texts. Plan 3 (`2026-12-06-brainzap-infra.md`) provisions Firebase Hosting and deploys. Plan 1 does not depend on either; it ships with draft seed data so the site builds and the production gate is exercised from day one.
 
 ---
