@@ -11,7 +11,7 @@ začnete míchat.
 
 Evropský úřad pro bezpečnost potravin (EFSA) v roce 2015 vyhodnotil, že u zdravých dospělých:
 
-- **jednorázová dávka do 200 mg** (zhruba 3 mg na kilogram hmotnosti) nepředstavuje zdravotní riziko,
+- **jednorázová dávka do 200 mg** (zhruba 3 mg na kilogram hmotnosti u člověka vážícího 70 kg) nepředstavuje zdravotní riziko,
 - **celkový denní příjem do 400 mg** nepředstavuje zdravotní riziko,
 - u těhotných a kojících žen nevzbuzuje obavy **celkový příjem do 200 mg denně** ze všech zdrojů. Směs BrainZap! jim ale není určena (viz níže).
 
@@ -27,6 +27,23 @@ Zdroj: [EFSA, Scientific Opinion on the safety of caffeine (2015)](https://doi.o
 - lidem s onemocněním srdce, poruchou srdečního rytmu nebo vysokým krevním tlakem,
 - lidem s vředovou chorobou žaludku nebo dvanáctníku a lidem se zvýšenou činností štítné žlázy,
 - lidem, kteří užívají léky. Kofein i některé byliny se s léky ovlivňují. Zeptejte se lékárníka.
+
+Evropské nařízení o informacích o potravinách předepisuje pro potraviny s přidaným kofeinem (kromě
+nápojů) tento údaj na obalu, doslova:
+
+> „obsahuje kofein – není vhodné pro děti a těhotné ženy“
+
+Zdroj: nařízení (EU) č. 1169/2011, příloha III, bod 4.2 (č. 2). Ostatní body seznamu vycházejí
+z monografií Evropské agentury pro léčivé přípravky (EMA) k ženšenu a guaraně (č. 5 a 6).
+
+## Ženšen ve směsi
+
+Směs obsahuje ženšen. Pro něj platí ještě dvě upozornění:
+
+- **Ženšen neužívejte déle než 3 měsíce v kuse.** Monografie EMA uvádí délku užívání nejvýše
+  3 měsíce (č. 5; naše převyprávění, oficiální český text neexistuje).
+- **Máte-li cukrovku, poraďte se před užíváním s lékařem.** Ženšen může mírně snížit hladinu cukru
+  v krvi. (Náš překlad upozornění z monografie Světové zdravotnické organizace WHO, č. 8.)
 
 ## Čistý kofein v prášku
 
@@ -44,7 +61,53 @@ dávku už neberte a směs přestaňte užívat. Pokud potíže neustupují nebo
 
 Při podezření na předávkování poradí nonstop **Toxikologické informační středisko: 224 919 293**.
 
+## Domácí příprava a předpisy
+
+Zjednodušeně řečeno (nejde o citaci): pravidla pro doplňky stravy se na směs, kterou si připravíte
+doma jen pro sebe, nevztahují. Nařízení (ES) č. 178/2002 v čl. 1 odst. 3 doslova uvádí: „Nevztahuje se
+na prvovýrobu určenou pro osobní potřebu ani na domácí přípravu potravin, manipulaci s nimi nebo
+jejich skladování za účelem osobní domácí spotřeby.“ (č. 9) Stejně to popisuje i
+Státní zemědělská a potravinářská inspekce (SZPI) ve vodítku z roku 2017 (č. 7).
+
+Jakmile ale kapsle dáte někomu dalšímu, i zadarmo, může jít o „uvádění na trh“. Nařízení
+č. 178/2002 do něj v čl. 3 bodě 8 počítá i „jakékoli jiné formy převodu, zdarma nebo za úplatu“
+(č. 9). Pak se na vás mohou vztahovat pravidla pro potraviny a doplňky stravy. Směs proto
+připravujte jen pro vlastní potřebu.
+
 ## Upozornění
 
 Tento web poskytuje orientační informace. Nejde o lékařskou radu a nenahrazuje konzultaci s lékařem
 nebo lékárníkem. Směs si připravujete a užíváte na vlastní odpovědnost.
+
+## Zdroje
+
+Čísla v závorkách v textu odkazují na tento seznam.
+
+1. Panel EFSA pro dietetické produkty, výživu a alergie (NDA): Scientific Opinion on the safety of
+   caffeine. *EFSA Journal*, 2015, roč. 13, č. 5, 4102.
+   DOI: [10.2903/j.efsa.2015.4102](https://doi.org/10.2903/j.efsa.2015.4102)
+2. Nařízení Evropského parlamentu a Rady (EU) č. 1169/2011 o poskytování informací o potravinách
+   spotřebitelům, příloha III, bod 4.2. Konsolidované znění ze dne 1. 4. 2025.
+   [EUR-Lex](https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02011R1169-20250401)
+3. Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, § 3 a příloha č. 1.
+   [e-Sbírka](https://e-sbirka.gov.cz/sb/2018/58)
+4. Směrnice Evropského parlamentu a Rady 2002/46/ES o sbližování právních předpisů členských států
+   týkajících se doplňků stravy, čl. 6. Konsolidované znění ze dne 26. 11. 2025.
+   [EUR-Lex](https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02002L0046-20251126)
+5. EMA, Výbor pro rostlinné léčivé přípravky (HMPC): European Union herbal monograph on *Panax
+   ginseng* C.A.Mey., radix. EMA/HMPC/27744/2023, revize 1, 29. 5. 2024. Anglicky.
+   [PDF](https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf)
+6. EMA, Výbor pro rostlinné léčivé přípravky (HMPC): Community herbal monograph on *Paullinia
+   cupana* Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen. EMA/HMPC/897344/2011, 15. 1. 2013.
+   Anglicky.
+   [PDF](https://www.ema.europa.eu/en/documents/herbal-monograph/final-community-herbal-monograph-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf)
+7. Státní zemědělská a potravinářská inspekce (SZPI): Vodítko pro výrobce a prodejce potravin
+   vyráběných v domácnosti a prodávaných z domu a pro poskytování potravin v rámci obecních,
+   kulturních, sportovních a dobročinných akcí a jiných setkání malého rozsahu. 2. 5. 2017.
+   [PDF](https://www.szpi.gov.cz/soubor/prilohy-priloha-k-voditkum-pdf.aspx)
+8. Světová zdravotnická organizace (WHO): WHO monographs on selected medicinal plants. Svazek 1.
+   Ženeva, 1999. Monografie Radix Ginseng. Anglicky.
+   [IRIS WHO](https://iris.who.int/handle/10665/42052)
+9. Nařízení Evropského parlamentu a Rady (ES) č. 178/2002, kterým se stanoví obecné zásady a
+   požadavky potravinového práva, čl. 1 odst. 3 a čl. 3 bod 8.
+   [EUR-Lex](https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:32002R0178)
