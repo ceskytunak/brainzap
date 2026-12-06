@@ -138,6 +138,8 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
       caffeinePerServingMg: { min: caffeineMin, max: caffeineMax },
       capsulesPerServing,
       perServing,
+      fixedActives: [], // temporary until v2 Task 4
+      labelValues: [],
       perCapsule,
       batch,
       batchCapsules: capsulesPerServing * input.batchServings,

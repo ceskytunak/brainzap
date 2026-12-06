@@ -14,13 +14,24 @@ export interface CalculatorInput {
   moduleIds: string[];
   capsuleSize: CapsuleSizeId;
   batchServings: number;
+  /** Optional label values; omitted or empty means the dataset defaults. */
+  overrides?: IngredientOverride[];
+}
+
+/** A value the user read off the package of the product they bought (spec 12.2). Exactly one field is set. */
+export interface IngredientOverride {
+  ingredientId: string;
+  /** Caffeine content in % (caffeine sources). Taken as exact. */
+  caffeinePercent?: number;
+  /** Extract ratio n for an n:1 extract (fixed actives). 1 = plain dried material. */
+  extractRatio?: number;
 }
 
 export type InputField = keyof CalculatorInput;
 
 export interface InputError {
   field: InputField;
-  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate';
+  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate' | 'not_overridable';
 }
 
 export interface IngredientAmount {
@@ -44,6 +55,13 @@ export interface CalculatorResult {
   caffeinePerServingMg: { min: number; max: number };
   capsulesPerServing: number;
   perServing: IngredientAmount[];
+  /**
+   * The base's fixed actives. `mg` is the mass that goes into the blend; `rootEquivalentMg`
+   * is the dose in dried-material equivalents, which the UL counts.
+   */
+  fixedActives: { ingredientId: string; mg: number; rootEquivalentMg: number; extractRatio: number }[];
+  /** The label values used, echoed so the UI can say the result depends on them. */
+  labelValues: IngredientOverride[];
   perCapsule: IngredientAmount[];
   batch: BatchLine[];
   batchCapsules: number;
