@@ -181,6 +181,29 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         }
       }));
 
+    test('removing the form choice of any formChoiceRequired ingredient is invalid with form_choice_missing', () =>
+      fc.assert(
+        fc.property(validInput, fc.nat(), (input, pick) => {
+          const base = data.bases.find((b) => b.id === input.baseId)!;
+          const required = [...base.caffeineShare, ...(base.fixedActives ?? [])]
+            .map((e) => e.ingredient)
+            .filter((id) => data.ingredients.find((i) => i.id === id)?.formChoiceRequired === true);
+          if (required.length === 0) return;
+          const id = required[pick % required.length]!;
+          const outcome = calculate(
+            {
+              ...input,
+              overrides: (input.overrides ?? []).filter((o) => o.ingredientId !== id),
+              confirmedDefaults: (input.confirmedDefaults ?? []).filter((c) => c !== id),
+            },
+            data,
+          );
+          expect(outcome.kind).toBe('invalid');
+          if (outcome.kind === 'invalid') expect(outcome.errors).toContainEqual({ field: 'overrides', code: 'form_choice_missing', ingredientId: id });
+        }),
+        { numRuns },
+      ));
+
     test('any screening flag always blocks', () =>
       fc.assert(
         fc.property(validInput, fc.subarray([...SCREENING_FLAGS], { minLength: 1 }), (input, screening) => {
