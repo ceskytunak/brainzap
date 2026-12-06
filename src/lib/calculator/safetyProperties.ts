@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { SCREENING_FLAGS, type Dataset } from '../../data/schema';
 import { calculate } from './calculate';
-import type { CalculatorInput, CalculatorResult, CapsuleSizeId, Mode, Tolerance } from './types';
+import type { CalculatorInput, CalculatorResult, CapsuleSizeId, IngredientOverride, Mode, Tolerance } from './types';
 
 /*
  * The limits are written out here on purpose instead of imported from
@@ -22,16 +22,39 @@ const SLACK = 1e-6;
  * Shared so the same suite guards both the test fixture and the published data.
  */
 export function describeSafetyProperties(label: string, data: Dataset, numRuns = 2000): void {
-  const validInput: fc.Arbitrary<CalculatorInput> = fc.record({
-    weightKg: fc.double({ min: 40, max: 150, noNaN: true }),
-    mode: fc.constantFrom<Mode>('light', 'balanced', 'max'),
-    tolerance: fc.constantFrom<Tolerance>('low', 'normal'),
-    screening: fc.constant([]),
-    baseId: fc.constantFrom(...data.bases.map((b) => b.id)),
-    moduleIds: fc.subarray(data.modules.map((m) => m.id)),
-    capsuleSize: fc.constantFrom(...data.capsules.map((c) => c.id as CapsuleSizeId)),
-    batchServings: fc.integer({ min: 10, max: 200 }),
-  });
+  const overridesFor = (baseId: string): fc.Arbitrary<IngredientOverride[]> => {
+    const base = data.bases.find((b) => b.id === baseId)!;
+    const ids = [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)];
+    const options = ids.flatMap((id): fc.Arbitrary<IngredientOverride | undefined>[] => {
+      const i = data.ingredients.find((x) => x.id === id)!;
+      if (i.caffeineOverridePercent) {
+        const r = i.caffeineOverridePercent;
+        return [fc.option(fc.double({ min: r.min, max: r.max, noNaN: true }).map((p) => ({ ingredientId: id, caffeinePercent: p })), { nil: undefined })];
+      }
+      if (i.extractRatioOverride) {
+        const r = i.extractRatioOverride;
+        return [fc.option(fc.double({ min: r.min, max: r.max, noNaN: true }).map((n) => ({ ingredientId: id, extractRatio: n })), { nil: undefined })];
+      }
+      return [];
+    });
+    return fc.tuple(...(options as [fc.Arbitrary<IngredientOverride | undefined>])).map((list) => list.filter((o): o is IngredientOverride => o !== undefined));
+  };
+
+  const validInput: fc.Arbitrary<CalculatorInput> = fc
+    .constantFrom(...data.bases.map((b) => b.id))
+    .chain((baseId) =>
+      fc.record({
+        weightKg: fc.double({ min: 40, max: 150, noNaN: true }),
+        mode: fc.constantFrom<Mode>('light', 'balanced', 'max'),
+        tolerance: fc.constantFrom<Tolerance>('low', 'normal'),
+        screening: fc.constant([]),
+        baseId: fc.constant(baseId),
+        moduleIds: fc.subarray(data.modules.map((m) => m.id)),
+        capsuleSize: fc.constantFrom(...data.capsules.map((c) => c.id as CapsuleSizeId)),
+        batchServings: fc.integer({ min: 10, max: 200 }),
+        overrides: overridesFor(baseId),
+      }),
+    );
 
   const forEveryResult = (check: (input: CalculatorInput, result: CalculatorResult) => void) =>
     fc.assert(
@@ -67,6 +90,7 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
     test('batch caffeine, after rounding, never exceeds the per-serving dose × batch size', () =>
       forEveryResult((input, r) => {
         const contentMax = new Map(data.ingredients.map((i) => [i.id, i.caffeineMgPerG?.max ?? 0]));
+        for (const o of input.overrides ?? []) if (o.caffeinePercent !== undefined) contentMax.set(o.ingredientId, o.caffeinePercent * 10);
         const batchCaffeineMg = r.batch.reduce((sum, line) => sum + line.grams * (contentMax.get(line.ingredientId) ?? 0), 0);
         expect(batchCaffeineMg).toBeLessThanOrEqual(r.caffeinePerServingMg.max * input.batchServings + SLACK);
       }));
@@ -119,6 +143,31 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
       expect(ok).toBeGreaterThanOrEqual(250);
       expect(withTarget).toBeGreaterThanOrEqual(250);
     });
+
+    /** Vyhláška č. 58/2018 Sb., příloha 1: Panax ginseng, dried root, max. 2000 mg per daily dose. */
+    const SPEC_GINSENG_ROOT_MG_PER_DAY = 2000;
+
+    test('every UL holds: servings × summed dose per ingredient ≤ its UL', () =>
+      forEveryResult((input, r) => {
+        const base = data.bases.find((b) => b.id === input.baseId)!;
+        const modules = data.modules.filter((m) => input.moduleIds.includes(m.id));
+        const dose = new Map<string, number>();
+        const ul = new Map<string, number>();
+        for (const e of [...(base.fixedActives ?? []), ...modules.flatMap((m) => m.ingredients)]) {
+          dose.set(e.ingredient, (dose.get(e.ingredient) ?? 0) + e.mgPerServing);
+          if (e.ulMgPerDay !== undefined) ul.set(e.ingredient, Math.min(ul.get(e.ingredient) ?? Infinity, e.ulMgPerDay));
+        }
+        for (const [id, limit] of ul) expect(r.maxServingsPerDay * dose.get(id)!).toBeLessThanOrEqual(limit);
+      }));
+
+    test('ginseng never exceeds 2000 mg dried root per day, whatever the extract ratio', () =>
+      forEveryResult((_, r) => {
+        const ginseng = r.fixedActives.find((f) => f.ingredientId === 'panax_ginseng');
+        if (ginseng) {
+          expect(r.maxServingsPerDay * ginseng.rootEquivalentMg).toBeLessThanOrEqual(SPEC_GINSENG_ROOT_MG_PER_DAY);
+          expect(ginseng.mg * ginseng.extractRatio).toBeCloseTo(ginseng.rootEquivalentMg, 9);
+        }
+      }));
 
     test('any screening flag always blocks', () =>
       fc.assert(
