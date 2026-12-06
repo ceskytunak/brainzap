@@ -15,13 +15,14 @@ description: Postup od vážení po plnění kapslí, včetně postupného řed�
 
 1. **Spočítejte směs** v [míchačce](/michacka) a vytiskněte si navážku pro celou šarži.
 2. **Navažte všechny suroviny** zvlášť a odškrtávejte si je.
-3. **Postupně řeďte čistý kofein.** Smíchejte kofein se zhruba stejným objemem plnidla a důkladně
-   promíchejte. Přidejte stejný objem další směsi a znovu promíchejte. Opakujte, dokud není
+3. **Postupně řeďte čistý kofein.** Odvážený kofein smíchejte se zhruba stejným objemem plnidla a
+   důkladně promíchejte. Pak přidejte tolik plnidla a ostatních surovin, kolik je už promíchané
+   směsi, a znovu promíchejte. Objem se tak pokaždé zdvojnásobí. Opakujte, dokud není
    přimíchaná celá šarže. Kofein tak bude rovnoměrně rozložený a žádná kapsle nedostane násobnou
    dávku.
 4. **Plňte kapsle** podle návodu k plničce. Prášek rozprostřete rovnoměrně a lehce upěchujte.
 5. **Zkontrolujte hmotnost.** Zvažte 10 naplněných kapslí a vydělte deseti. Výsledek by se od
-   míchačky neměl lišit o víc než asi 10 %.
+   míchačky neměl lišit o víc než asi 10 %. Pokud se liší víc, kapsle nepoužívejte a směs připravte znovu.
 6. **Uložte a označte.** Na štítek napište datum, sílu směsi, obsah kofeinu na dávku a nejvyšší
    počet dávek denně.
 

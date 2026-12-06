@@ -5,6 +5,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 /** Prose pages: /bezpecnost, /jak-plnit-kapsle, /o-projektu. */
 export async function getStaticPaths() {
   const pages = await getCollection('pages');
+  const reserved = ['michacka', 'ingredience', 'moduly', 'index'];
+  for (const entry of pages) {
+    if (reserved.includes(entry.id)) throw new Error(`src/content/pages/${entry.id}.md: slug "${entry.id}" collides with a built-in route`);
+  }
   return pages.map((entry) => ({ params: { page: entry.id }, props: { entry } }));
 }
 

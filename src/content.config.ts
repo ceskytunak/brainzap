@@ -8,17 +8,17 @@ import { z } from 'astro/zod';
  */
 const ingredients = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/ingredients' }),
-  schema: z.object({ dataId: z.string(), summary: z.string().min(1) }),
+  schema: z.object({ dataId: z.string().min(1), summary: z.string().min(1) }).strict(),
 });
 
 const modules = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/modules' }),
-  schema: z.object({ dataId: z.string(), summary: z.string().min(1) }),
+  schema: z.object({ dataId: z.string().min(1), summary: z.string().min(1) }).strict(),
 });
 
 const pages = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/pages' }),
-  schema: z.object({ title: z.string().min(1), description: z.string().min(1) }),
+  schema: z.object({ title: z.string().min(1), description: z.string().min(1) }).strict(),
 });
 
 export const collections = { ingredients, modules, pages };

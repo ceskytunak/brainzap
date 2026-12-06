@@ -2,7 +2,7 @@
 import type { Source } from '../data/schema';
 interface Props { sources: Source[] }
 const { sources } = Astro.props;
-const date = new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'medium' });
+const date = new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'medium', timeZone: 'UTC' });
 ---
 {sources.length > 0 && (
   <section>

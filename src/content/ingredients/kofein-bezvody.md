@@ -1,6 +1,6 @@
 ---
 dataId: caffeine_anhydrous
-summary: Čistý kofein v prášku, hlavní a nejrychlejší zdroj kofeinu ve směsi.
+summary: Čistý kofein v prášku, hlavní zdroj kofeinu ve směsi.
 ---
 
 Bezvodý kofein je čistá látka v podobě bílého hořkého prášku. Ve směsi dodává většinu kofeinu.

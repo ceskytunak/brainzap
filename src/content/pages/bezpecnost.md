@@ -13,7 +13,7 @@ Evropský úřad pro bezpečnost potravin (EFSA) v roce 2015 vyhodnotil, že u z
 
 - **jednorázová dávka do 200 mg** (zhruba 3 mg na kilogram hmotnosti) nepředstavuje zdravotní riziko,
 - **celkový denní příjem do 400 mg** nepředstavuje zdravotní riziko,
-- těhotným a kojícím ženám stačí **do 200 mg denně**.
+- u těhotných a kojících žen nevzbuzuje obavy **celkový příjem do 200 mg denně** ze všech zdrojů. Směs BrainZap! jim ale není určena (viz níže).
 
 Do denního limitu se počítá všechen kofein: káva, čaj, kola, energetické nápoje i čokoláda.
 Míchačka nikdy nespočítá dávku nad těmito limity, ale nevidí, co jste ten den už vypili.
@@ -29,7 +29,7 @@ Zdroj: [EFSA, Scientific Opinion on the safety of caffeine (2015)](https://doi.o
 
 ## Čistý kofein v prášku
 
-Jedna čajová lžička čistého kofeinu obsahuje kolem 3 200 mg, což je víc než osminásobek denního
+Jedna čajová lžička čistého kofeinu obsahuje kolem 3 200 mg, což je osminásobek celého denního
 limitu. Kofein proto nikdy neodměřujte lžičkou, jen na vahách s přesností na 0,01 g, a vždy ho
 nejdřív postupně nařeďte (viz [Jak plnit kapsle](/jak-plnit-kapsle)). Prášek skladujte mimo dosah
 dětí a zvířat, v označené nádobě.
@@ -37,7 +37,7 @@ dětí a zvířat, v označené nádobě.
 ## Příznaky, že je kofeinu příliš
 
 Bušení srdce, třes, neklid a úzkost, nevolnost, bolest hlavy a nespavost. Pokud se objeví, další
-dávku nebrat.
+dávku už neberte a směs přestaňte užívat. Pokud potíže neustupují nebo se zhoršují, vyhledejte lékaře.
 
 **Okamžitě volejte 155**, pokud se objeví bolest na hrudi, nepravidelný tep, zmatenost nebo křeče.
 

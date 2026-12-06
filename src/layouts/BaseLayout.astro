@@ -23,11 +23,13 @@ const pageTitle = title === t(locale, 'site.name') ? title : `${title} | ${t(loc
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {hasDrafts && <meta name="robots" content="noindex, nofollow" />}
   </head>
   <body>
-    {hasDrafts && <p class="draft-banner" role="status">{t(locale, 'draft.banner')}</p>}
+    <a class="skip-link" href="#obsah">Přeskočit na obsah</a>
+    {hasDrafts && <aside class="draft-banner" aria-label="Pracovní verze">{t(locale, 'draft.banner')}</aside>}
     <SiteHeader />
-    <main>
+    <main id="obsah">
       <slot />
     </main>
     <SiteFooter />
