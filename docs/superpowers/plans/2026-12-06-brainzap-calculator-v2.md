@@ -49,7 +49,7 @@ test('the ulcer / hyperthyroidism question blocks the result', async () => {
   await acknowledge();
   await userEvent.click(screen.getByRole('checkbox', { name: /vředovou chorobu žaludku nebo dvanáctníku/ }));
   await fillWeightAndSubmit('80');
-  expect(screen.getByRole('heading', { name: 'Směs vám nemůžeme spočítat' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Směs vám nemůžeme spočítat' })).toBeTruthy();
   expect(screen.queryByText('Vaše směs')).toBeNull();
 });
 ```
@@ -714,8 +714,8 @@ describe('label values (spec 12.2)', () => {
 
   test('the fieldset offers only the chosen base’s overridable ingredients', async () => {
     await openWith('Se ženšenem');
-    expect(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Ženšen: poměr extraktu/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/)).toBeTruthy();
+    expect(screen.getByLabelText(/Ženšen: poměr extraktu/)).toBeTruthy();
     expect(screen.queryByLabelText(/Guarana: obsah kofeinu/)).toBeNull();
   });
 
@@ -724,23 +724,23 @@ describe('label values (spec 12.2)', () => {
     await user.type(screen.getByLabelText(/Ženšen: poměr extraktu/), '4');
     await user.type(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/), '99,7');
     await user.click(screen.getByRole('button', { name: 'Spočítat směs' }));
-    expect(screen.getByText(/Použité údaje z obalu: .*Kofein bezvodý 99,7 % kofeinu.*Ženšen extrakt 4:1/)).toBeInTheDocument();
-    expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu/)).toBeInTheDocument();
-    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeInTheDocument();
+    expect(screen.getByText(/Použité údaje z obalu: .*Kofein bezvodý 99,7 % kofeinu.*Ženšen extrakt 4:1/)).toBeTruthy();
+    expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu/)).toBeTruthy();
+    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
   });
 
   test('without label values there is no echo line, but the fixed active is listed', async () => {
     const user = await openWith('Se ženšenem');
     await user.click(screen.getByRole('button', { name: 'Spočítat směs' }));
     expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
-    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeInTheDocument();
+    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
   });
 
   test('an out-of-range or malformed label value is explained, not computed', async () => {
     const user = await openWith('Se ženšenem');
     await user.type(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/), '120');
     await user.click(screen.getByRole('button', { name: 'Spočítat směs' }));
-    expect(screen.getByText('Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.')).toBeInTheDocument();
+    expect(screen.getByText('Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.')).toBeTruthy();
     expect(screen.queryByText('Vaše směs')).toBeNull();
     await user.clear(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/));
     await user.type(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/), '99%');
@@ -753,7 +753,7 @@ describe('label values (spec 12.2)', () => {
     await user.type(screen.getByLabelText(/Ženšen: poměr extraktu/), '4');
     await user.selectOptions(screen.getByLabelText('Základ'), 'Easy');
     await user.selectOptions(screen.getByLabelText('Základ'), 'Se ženšenem');
-    expect(screen.getByLabelText(/Ženšen: poměr extraktu/)).toHaveValue('');
+    expect((screen.getByLabelText(/Ženšen: poměr extraktu/) as HTMLInputElement).value).toBe('');
   });
 });
 ```
