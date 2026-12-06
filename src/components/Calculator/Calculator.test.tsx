@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test } from 'vitest';
 import { calculate, type CalculatorInput, type CalculatorOutcome, type InputError } from '../../lib/calculator';
@@ -395,8 +395,8 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await userEvent.type(ratioField(), '4');
     await userEvent.type(caffeineField(), '99,7');
     await submit();
-    expect(screen.getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
-    expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
     expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
     // 99.7 % lies inside the sourced 98.5–101.5 %, so the default maximum applies (spec 12.6):
     // 140 / 1015 g × 985 mg/g = 135.86 mg → "135,9–140 mg".
@@ -610,7 +610,7 @@ describe('form choice for a caffeine source (spec 12.6)', () => {
     await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
     await userEvent.type(screen.getByLabelText(/Guarana: obsah kofeinu v %/), '10');
     await submit();
-    expect(screen.getByText(/Použité údaje z obalu: Guarana 10 % kofeinu\./)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Použité údaje z obalu: Guarana 10 % kofeinu\./)).toBeTruthy();
   });
 
   test('an extract without a stated content refuses the calculation', async () => {

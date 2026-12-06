@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { SCREENING_FLAGS } from '../../data/constants';
 import type { Dataset, Ingredient, ScreeningFlag } from '../../data/schema';
 import { LOCALE_TAGS, type Locale } from '../../i18n/config';
@@ -10,13 +10,13 @@ import {
   WEIGHT_KG,
   type CalculatorInput,
   type CapsuleSizeId,
-  type IngredientOverride,
   type InputError,
   type InputField,
   type Mode,
   type Tolerance,
 } from '../../lib/calculator';
 import { errorElementId } from './errorIds';
+import { FORM_CHOICES, kindOf, overridableIngredients, toCalculatorInput, type FormChoice } from './formInput';
 
 interface Props {
   dataset: Dataset;
@@ -24,6 +24,11 @@ interface Props {
   onSubmit: (input: CalculatorInput) => void;
   /** Called on any edit, so the caller can drop a result that no longer matches the form. */
   onEdit: () => void;
+  /**
+   * Receives the form's current input after every change (and once on mount), parsed exactly as a
+   * submit would parse it. Must be stable across renders, e.g. a state setter.
+   */
+  onInput?: (input: CalculatorInput) => void;
   /** Errors of the last submit; the offending fields get aria-invalid and a link to the error text. */
   errors: InputError[];
   /** Same prefix the outcome view uses for its error ids. */
@@ -32,20 +37,8 @@ interface Props {
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
-/** Powder at the default content, an extract with a label value, or an extract without one (spec 12.6). */
-const FORM_CHOICES = ['powder', 'extract', 'unknown'] as const;
-type FormChoice = (typeof FORM_CHOICES)[number];
 
-/** Strict on purpose: digits with an optional one- or two-digit decimal part, nothing else. */
-function parseDecimal(text: string): number {
-  const m = /^\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*$/.exec(text);
-  return m ? Number(`${m[1]}.${m[2] ?? '0'}`) : Number.NaN;
-}
-
-/** Which label value an ingredient takes: % caffeine for caffeine sources, n:1 for fixed actives. */
-const kindOf = (i: Ingredient) => (i.caffeineOverridePercent !== undefined ? 'caffeine' : 'ratio');
-
-export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, errors, idPrefix }: Props) {
+export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onInput, errors, idPrefix }: Props) {
   const [screening, setScreening] = useState<ScreeningFlag[]>([]);
   const [weightKg, setWeightKg] = useState('');
   const [mode, setMode] = useState<Mode>('balanced');
@@ -60,12 +53,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
   const [formChoices, setFormChoices] = useState<Record<string, FormChoice>>({});
   const [overridesOpen, setOverridesOpen] = useState(false);
 
-  const base = dataset.bases.find((b) => b.id === baseId);
-  const overridable = (
-    base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : []
-  )
-    .map((id) => dataset.ingredients.find((i) => i.id === id))
-    .filter((i): i is Ingredient => i !== undefined && (i.caffeineOverridePercent !== undefined || i.extractRatioOverride !== undefined));
+  const overridable = overridableIngredients(dataset, baseId);
   const required = overridable.filter((i) => i.formChoiceRequired === true);
   const optional = overridable.filter((i) => i.formChoiceRequired !== true);
 
@@ -95,42 +83,25 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
 
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
+  // The one parse of the form, shared by the live report and the submit, so they cannot disagree.
+  const input = useMemo(
+    () =>
+      toCalculatorInput(
+        { screening, weightKg, mode, tolerance, baseId, moduleIds, capsuleSize, batchServings, labelValues, formChoices },
+        dataset,
+      ),
+    [dataset, screening, weightKg, mode, tolerance, baseId, moduleIds, capsuleSize, batchServings, labelValues, formChoices],
+  );
+
+  // Report the input on every change. Effects of a discrete event (a keystroke, a click) are flushed
+  // before the browser paints, so the caller never paints a label computed from the previous input.
+  useEffect(() => {
+    onInput?.(input);
+  }, [onInput, input]);
+
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
-    const overrides: IngredientOverride[] = [];
-    const confirmedDefaults: string[] = [];
-    const unknownExtracts: string[] = [];
-    for (const i of overridable) {
-      const text = labelValues[i.id] ?? '';
-      if (i.formChoiceRequired === true) {
-        // No choice sends nothing, so validation reports form_choice_missing.
-        if (formChoices[i.id] === 'powder') confirmedDefaults.push(i.id);
-        // An extract without a label value is sent as such; validation refuses it (spec 12.6).
-        if (formChoices[i.id] === 'unknown') unknownExtracts.push(i.id);
-        if (formChoices[i.id] !== 'extract') continue;
-      } else if (text.trim() === '') {
-        continue;
-      }
-      // A malformed value becomes NaN, which validation rejects as out of range for this ingredient.
-      overrides.push(
-        kindOf(i) === 'caffeine'
-          ? { ingredientId: i.id, caffeinePercent: parseDecimal(text) }
-          : { ingredientId: i.id, extractRatio: parseDecimal(text) },
-      );
-    }
-    onSubmit({
-      weightKg: parseDecimal(weightKg),
-      mode,
-      tolerance,
-      screening,
-      baseId,
-      moduleIds,
-      capsuleSize,
-      batchServings: Number(batchServings),
-      overrides,
-      confirmedDefaults,
-      unknownExtracts,
-    });
+    onSubmit(input);
   }
 
   function labelValueField(i: Ingredient) {

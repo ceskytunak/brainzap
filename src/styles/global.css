@@ -35,3 +35,35 @@ fieldset { border: 1px solid var(--bz-mauve); border-radius: 0.5rem; margin: 0 0
 .calc-form input[type='text'], .calc-form input[type='number'], .calc-form select { display: block; margin-top: 0.25rem; padding: 0.4rem; font: inherit; }
 button { font: inherit; padding: 0.6rem 1.2rem; border: 0; border-radius: 0.5rem; background: var(--bz-ink); color: var(--bz-zap); cursor: pointer; }
 .calc-warning, .calc-blocked, .calc-invalid, .calc-unfeasible { border-left: 4px solid var(--bz-warn); background: #fff; padding: 0.75rem 1rem; }
+
+/* Live blend label (spec 13): below the form on narrow screens, sticky beside it from 900 px. */
+.calc-label-panel { margin: 1.5rem 0; }
+.calc-label-panel h2 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+.calc-label-placeholder { margin: 0; padding: 1rem; border: 2px dashed var(--bz-mauve); border-radius: 0.5rem; }
+.calc-label { background: #fff; border: 2px solid var(--bz-ink); border-radius: 0.5rem; padding: 0.6rem 0.75rem; font-size: 0.8125rem; line-height: 1.35; }
+.calc-label p, .calc-label ul { margin: 0 0 0.4rem; }
+.calc-label ul { padding-left: 1.1rem; }
+.calc-label > :last-child { margin-bottom: 0; }
+.calc-label-header { font-weight: 700; padding-bottom: 0.35rem; border-bottom: 1px solid var(--bz-ink); }
+.calc-label-writein { font-variant-numeric: tabular-nums; }
+.calc-label-print { margin-top: 0.75rem; }
+@media (min-width: 900px) {
+  main:has(.calc) { max-width: 72rem; }
+  .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); column-gap: 2rem; align-items: start; }
+  .calc > .calc-form { grid-column: 1; grid-row: 1; }
+  .calc > .calc-result { grid-column: 1; grid-row: 2; }
+  .calc > .calc-label-panel { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; margin: 0; }
+}
+
+/* Print only the label, sized for an A6 sheet. */
+@media print {
+  @page { size: A6; margin: 6mm; }
+  :root, body { background: #fff; }
+  body { display: block; min-height: 0; }
+  main { max-width: none; margin: 0; padding: 0; }
+  .skip-link, .draft-banner, .site-header, .site-footer, main > h1,
+  .calc-form, .calc-result, .calc-label-panel > h2, .calc-label-placeholder, .calc-label-print { display: none !important; }
+  .calc { display: block; }
+  .calc-label-panel { position: static; max-height: none; overflow: visible; margin: 0; }
+  .calc-label { font-size: 8pt; line-height: 1.3; border-width: 1pt; border-radius: 0; break-inside: avoid; }
+}

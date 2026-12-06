@@ -137,6 +137,10 @@ const cs = {
   'label.unit.capsule.other': 'kapslí',
   'label.writeIn.madeOn': 'Vyrobeno dne',
   'label.writeIn.useBy': 'Spotřebujte do',
+  'label.writeIn.line': '{label}: ________',
+  'label.panel.title': 'Štítek směsi',
+  'label.panel.placeholder': 'Vyplňte formulář a štítek se objeví zde.',
+  'label.panel.print': 'Vytisknout štítek',
 } as const;
 
 export const ui = { cs } satisfies Record<Locale, Record<keyof typeof cs, string>>;

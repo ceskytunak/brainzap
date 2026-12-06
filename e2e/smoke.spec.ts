@@ -26,7 +26,7 @@ test('label values from the package are used and echoed', async ({ page }) => {
   await page.getByLabel(/obsah kofeinu v %/).fill('99,7');
   await page.getByRole('button', { name: 'Spočítat směs' }).click();
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
-  await expect(page.getByText(/Použité údaje z obalu: .*99,7 % kofeinu.*extrakt 4:1/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Vaše směs' }).getByText(/Použité údaje z obalu: .*99,7 % kofeinu.*extrakt 4:1/)).toBeVisible();
   await expect(page.getByText('Ženšen pravý (kořen): 150 mg na dávku, odpovídá 600 mg sušeného kořene.')).toBeVisible();
 });
 
