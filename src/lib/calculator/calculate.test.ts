@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { fixtureDataset } from './__fixtures__/dataset';
-import { calculate } from './calculate';
+import { calculate, maxWholeUnits } from './calculate';
+import { FILL_FACTOR, MG_PER_KG } from './constants';
 import type { CalculatorInput, CalculatorResult } from './types';
 
 const baseInput: CalculatorInput = {
@@ -155,6 +156,19 @@ describe('calculate: exact caps', () => {
     if (outcome.kind !== 'ok') throw new Error('expected ok');
     expect(outcome.result.caffeinePerServingMg.max).toBeLessThanOrEqual(200);
     expect(outcome.result.caffeinePerServingMg.min).toBeLessThanOrEqual(outcome.result.caffeinePerServingMg.max);
+    // Independent of the reported range: the real caffeine at the upper content bounds.
+    let realMax = 0;
+    for (const line of outcome.result.perServing) {
+      const source = data.ingredients.find((i) => i.id === line.ingredientId);
+      if (source?.role === 'caffeine_source') realMax += (line.mg / 1000) * source.caffeineMgPerG!.max;
+    }
+    expect(realMax).toBeLessThanOrEqual(200 * (1 + 1e-12));
+  });
+
+  test('inverted caffeine content data (min > max) throws instead of hiding the error', () => {
+    const data = structuredClone(fixtureDataset);
+    data.ingredients.find((i) => i.id === 'matcha')!.caffeineMgPerG = { min: 500, max: 35 }; // bypasses the schema
+    expect(() => calculate(baseInput, data)).toThrow('caffeine min exceeds max: invalid data');
   });
 });
 
@@ -201,5 +215,51 @@ describe('calculate: pinned rules', () => {
   test('a non-array moduleIds is an input error, not a crash', () => {
     const input = { ...baseInput, moduleIds: 'ginseng' } as unknown as CalculatorInput;
     expect(calculate(input, fixtureDataset)).toEqual({ kind: 'invalid', errors: [{ field: 'moduleIds', code: 'unknown_id' }] });
+  });
+});
+
+describe('maxWholeUnits', () => {
+  test.each([
+    [0.3, 0.1, 10, 2],
+    [4.2, 1.4, 10, 3],
+    [400, 1e-14, 3, 3],
+    [400, 5e-324, 3, 3],
+    [1, 500, 3, 0],
+  ])('maxWholeUnits(%s, %s, %s) = %s', (limit, perUnit, cap, expected) => {
+    expect(maxWholeUnits(limit, perUnit, cap)).toBe(expected);
+  });
+});
+
+describe('calculate: boundaries', () => {
+  test('a tiny module dose terminates and is capped by the practical ceiling', () => {
+    const data = structuredClone(fixtureDataset);
+    const entry = data.modules[0]!.ingredients[0]!;
+    entry.mgPerServing = 1e-14;
+    entry.ulMgPerDay = 400;
+    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins'] }, data);
+    expect(outcome.kind).toBe('ok');
+  }, 2000);
+
+  test('a UL quotient just below a whole number rounds down', () => {
+    const data = structuredClone(fixtureDataset);
+    data.modules[0]!.ingredients[0]!.ulMgPerDay = 2.8 - 1e-12;
+    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins'] }, data);
+    expect(outcome.kind === 'ok' && outcome.result.maxServingsPerDay).toBe(1);
+  });
+
+  test('actives that exactly fill one capsule give one capsule and no filler', () => {
+    const cap = fixtureDataset.capsules.find((c) => c.id === '00')!.volumeMl * FILL_FACTOR;
+    const base = fixtureDataset.bases[0]!;
+    // ml of actives per mg of target caffeine, derived from the fixture rather than hard-coded.
+    const mlPerTargetMg = base.caffeineShare.reduce((sum, { ingredient, share }) => {
+      const item = fixtureDataset.ingredients.find((i) => i.id === ingredient)!;
+      return sum + (share / item.caffeineMgPerG!.max / item.bulkDensityGPerMl);
+    }, 0);
+    // If float noise lands just above capacity (giving 2 capsules), step down by 1e-9 kg.
+    let weightKg = cap / mlPerTargetMg / MG_PER_KG.balanced;
+    if (ok({ weightKg }).capsulesPerServing !== 1) weightKg -= 1e-9;
+    const r = ok({ weightKg });
+    expect(r.capsulesPerServing).toBe(1);
+    expect(mgOf(r, 'beetroot') ?? 0).toBeLessThan(1e-6);
   });
 });

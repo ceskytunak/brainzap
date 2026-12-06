@@ -52,6 +52,7 @@ export interface CalculatorResult {
 }
 
 export type CalculatorOutcome =
+  /** `flags` may be empty for malformed input (e.g. a non-array screening); the UI must then show a generic reason. */
   | { kind: 'blocked'; flags: ScreeningFlag[] }
   | { kind: 'invalid'; errors: InputError[] }
   | { kind: 'unfeasible'; reason: 'too_many_capsules'; capsulesNeeded: number }

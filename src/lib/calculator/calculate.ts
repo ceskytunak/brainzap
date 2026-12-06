@@ -25,11 +25,14 @@ function caffeineRange(ingredient: Ingredient): { min: number; max: number } {
   return ingredient.caffeineMgPerG;
 }
 
-/** Largest whole n with n * perUnit <= limit. Can only err low, never high. */
-function maxWholeUnits(limit: number, perUnit: number): number {
-  let n = Math.floor(limit / perUnit);
+/**
+ * Largest whole n <= cap with n * perUnit <= limit. Can only err low, never high.
+ * The cap bounds both loops, so extreme data (1e-14, subnormals) cannot hang it.
+ */
+export function maxWholeUnits(limit: number, perUnit: number, cap: number): number {
+  let n = Math.min(cap, Math.floor(limit / perUnit));
   while (n > 0 && n * perUnit > limit) n -= 1;
-  while ((n + 1) * perUnit <= limit) n += 1;
+  while (n < cap && (n + 1) * perUnit <= limit) n += 1;
   return n;
 }
 
@@ -74,7 +77,10 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
     computedMax += grams * range.max;
   }
   // By construction the maximum equals the target; clamp away floating-point overshoot.
+  // The tolerance absorbs float noise only; a real error must not hide behind the clamp.
+  if (computedMax > caffeineTargetMg * (1 + 1e-12)) throw new Error('caffeine max exceeds target: calculation bug');
   const caffeineMax = Math.min(computedMax, caffeineTargetMg);
+  if (caffeineMin > caffeineMax * (1 + 1e-12)) throw new Error('caffeine min exceeds max: invalid data');
   caffeineMin = Math.min(caffeineMin, caffeineMax);
 
   // 5. Modules at fixed doses.
@@ -97,11 +103,11 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   add(filler.id, Math.max(0, fillerVolumeMl) * filler.bulkDensityGPerMl * 1000);
 
   // 7. Daily limit: caffeine cap, every module UL, and the practical ceiling.
-  let maxServingsPerDay = Math.min(MAX_SERVINGS_PER_DAY, maxWholeUnits(DAILY_CAP_MG, caffeineMax));
+  let maxServingsPerDay = maxWholeUnits(DAILY_CAP_MG, caffeineMax, MAX_SERVINGS_PER_DAY);
   for (const module of modules) {
     for (const entry of module.ingredients) {
       if (entry.ulMgPerDay !== undefined) {
-        maxServingsPerDay = Math.min(maxServingsPerDay, maxWholeUnits(entry.ulMgPerDay, entry.mgPerServing));
+        maxServingsPerDay = Math.min(maxServingsPerDay, maxWholeUnits(entry.ulMgPerDay, entry.mgPerServing, MAX_SERVINGS_PER_DAY));
       }
     }
   }
