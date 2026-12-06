@@ -3,5 +3,7 @@
   filler: beetroot
   caffeineShare:
     - { ingredient: caffeine_anhydrous, share: 1 }
+  fixedActives:
+    - { ingredient: panax_ginseng, mgPerServing: 600, ulMgPerDay: 2000 }
   status: draft
   sources: []

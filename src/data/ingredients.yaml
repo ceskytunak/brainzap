@@ -2,6 +2,7 @@
   name: { cs: Kofein bezvodý }
   role: caffeine_source
   caffeineMgPerG: { min: 985, max: 1015 }
+  caffeineOverridePercent: { min: 90, max: 100 }
   bulkDensityGPerMl: 0.4
   status: draft
   sources: []
@@ -9,5 +10,13 @@
   name: { cs: Červená řepa }
   role: filler
   bulkDensityGPerMl: 0.55
+  status: draft
+  sources: []
+- id: panax_ginseng
+  name: { cs: Ženšen pravý (kořen) }
+  role: module_active
+  bulkDensityGPerMl: 0.45
+  extractRatioOverride: { min: 1, max: 7 }
+  formChoiceRequired: true
   status: draft
   sources: []
