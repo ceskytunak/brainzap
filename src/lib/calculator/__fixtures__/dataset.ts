@@ -1,0 +1,45 @@
+import type { Dataset, Source } from '../../../data/schema';
+
+/**
+ * Test-only dataset. The numbers are plausible but deliberately NOT the
+ * published ones: tests must not change when the real data is re-researched.
+ */
+const fixtureSource: Source = {
+  title: 'Test fixture',
+  url: 'https://example.org/fixture',
+  publisher: 'other',
+  accessed: '2026-12-06',
+};
+const approved = { status: 'approved' as const, sources: [fixtureSource] };
+
+export const fixtureDataset: Dataset = {
+  ingredients: [
+    { id: 'caffeine_anhydrous', name: { cs: 'Kofein bezvodý' }, role: 'caffeine_source', caffeineMgPerG: { min: 985, max: 1015 }, bulkDensityGPerMl: 0.4, ...approved },
+    { id: 'matcha', name: { cs: 'Matcha' }, role: 'caffeine_source', caffeineMgPerG: { min: 20, max: 35 }, bulkDensityGPerMl: 0.35, ...approved },
+    { id: 'guarana', name: { cs: 'Guarana' }, role: 'caffeine_source', caffeineMgPerG: { min: 25, max: 60 }, bulkDensityGPerMl: 0.5, ...approved },
+    { id: 'beetroot', name: { cs: 'Červená řepa' }, role: 'filler', bulkDensityGPerMl: 0.55, ...approved },
+    { id: 'vitamin_b6', name: { cs: 'Vitamin B6' }, role: 'module_active', bulkDensityGPerMl: 0.6, ...approved },
+    { id: 'panax_ginseng', name: { cs: 'Ženšen' }, role: 'module_active', bulkDensityGPerMl: 0.45, ...approved },
+  ],
+  bases: [
+    {
+      id: 'easy',
+      name: { cs: 'Easy' },
+      filler: 'beetroot',
+      caffeineShare: [
+        { ingredient: 'caffeine_anhydrous', share: 0.9 },
+        { ingredient: 'matcha', share: 0.05 },
+        { ingredient: 'guarana', share: 0.05 },
+      ],
+      ...approved,
+    },
+  ],
+  modules: [
+    { id: 'b_vitamins', name: { cs: 'B-vitaminy' }, ingredients: [{ ingredient: 'vitamin_b6', mgPerServing: 1.4, ulMgPerDay: 12 }], contraindications: [], ...approved },
+    { id: 'ginseng', name: { cs: 'Ženšen' }, ingredients: [{ ingredient: 'panax_ginseng', mgPerServing: 200 }], contraindications: ['medication'], ...approved },
+  ],
+  capsules: [
+    { id: '0', volumeMl: 0.68, ...approved },
+    { id: '00', volumeMl: 0.95, ...approved },
+  ],
+};
