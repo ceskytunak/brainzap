@@ -69,11 +69,19 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
   const modules = input.moduleIds.map((id) => byId(data.modules, id));
   const ingredient = (id: string) => byId(data.ingredients, id);
   const overrideFor = (id: string) => overrides.find((o) => overrideField(o, 'ingredientId') === id);
-  /** Label value if the user gave one (taken as exact), else the sourced range (spec 12.2). */
+  /**
+   * The sourced range, unless the user gave a label value outside it (spec 12.2, 12.6). A label value
+   * inside the sourced range (bounds inclusive) is computed like the default path, with the range
+   * maximum, so a label never makes the calculator assume less caffeine than the sourced maximum.
+   * Only a value outside the range (a non-standard product) is taken as exact.
+   */
   const effectiveCaffeine = (i: Ingredient) => {
+    const sourced = caffeineRange(i);
     const o = overrideFor(i.id);
     const percent = o === undefined ? undefined : (overrideField(o, 'caffeinePercent') as number | undefined);
-    return percent !== undefined ? { min: percent * 10, max: percent * 10 } : caffeineRange(i);
+    if (percent === undefined) return sourced;
+    const mgPerG = percent * 10;
+    return mgPerG >= sourced.min && mgPerG <= sourced.max ? sourced : { min: mgPerG, max: mgPerG };
   };
 
   // 3. Caffeine target, hard-capped.

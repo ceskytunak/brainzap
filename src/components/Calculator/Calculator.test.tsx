@@ -398,7 +398,24 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     expect(screen.getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
     expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
     expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
-    expect(screen.getByText('140–140 mg')).toBeTruthy(); // an exact label value collapses the range
+    // 99.7 % lies inside the sourced 98.5–101.5 %, so the default maximum applies (spec 12.6):
+    // 140 / 1015 g × 985 mg/g = 135.86 mg → "135,9–140 mg".
+    expect(screen.getByText('135,9–140 mg')).toBeTruthy();
+  });
+
+  test('the caffeine label shows the default content at most 100 % (spec 12.6)', async () => {
+    await openWith('Se ženšenem');
+    expect(caffeineField().closest('label')!.textContent).toBe(
+      'Kofein bezvodý: obsah kofeinu v % (výchozí 98,5–100 %, povoleno 90–100 %)',
+    );
+  });
+
+  test('a label value outside the sourced range is exact and collapses the range', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await userEvent.type(caffeineField(), '95');
+    await submit();
+    expect(screen.getByText('140–140 mg')).toBeTruthy();
   });
 
   test('an extract without a ratio is explained on the ratio field', async () => {

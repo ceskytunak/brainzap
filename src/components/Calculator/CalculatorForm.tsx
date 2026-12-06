@@ -139,7 +139,8 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
           ? t(locale, 'calc.override.caffeine', {
               name: i.name[locale],
               min: numbers.format(i.caffeineMgPerG!.min / 10),
-              max: numbers.format(i.caffeineMgPerG!.max / 10),
+              // A content above 100 % is a sourcing tolerance, not something to show (spec 12.6).
+              max: numbers.format(Math.min(i.caffeineMgPerG!.max / 10, 100)),
               allowedMin: numbers.format(i.caffeineOverridePercent!.min),
               allowedMax: numbers.format(i.caffeineOverridePercent!.max),
             })

@@ -297,9 +297,29 @@ describe('calculate: fixed actives and overrides (spec 12)', () => {
     expect(r.labelValues).toEqual([{ ingredientId: 'panax_ginseng', extractRatio: 4 }]);
   });
 
-  test('a caffeine % override is taken as exact: min = max = target', () => {
+  // Spec 12.6: a label value inside the sourced range (anhydrous 985–1015 mg/g) is computed like the
+  // default path, with the range maximum; only a value outside the range is taken as exact.
+  test('a caffeine % inside the sourced range is computed with the sourced maximum (99.7 %)', () => {
     const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }] });
-    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(140.4213, 3);
+    // 140 mg / 1015 mg/g = 0.137931 g = 137.931 mg, the same as the default path (not 140 / 0.997 = 140.4213 mg).
+    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(137.931, 3);
+    expect(r.perServing).toEqual(ok(g).perServing);
+    // min: 0.137931 g × 985 mg/g = 135.8621 mg; max: 0.137931 g × 1015 mg/g = 140 mg.
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(135.8621, 3);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
+    expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }]);
+  });
+
+  test('a caffeine % at the inclusive lower bound of the sourced range uses the maximum (98.5 %)', () => {
+    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 98.5 }] });
+    // 140 / 1015 g = 137.931 mg; taken as exact it would be 140 / 0.985 = 142.132 mg.
+    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(137.931, 3);
+  });
+
+  test('a caffeine % outside the sourced range is taken as exact: min = max = target (95 %)', () => {
+    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
+    // 140 mg / 950 mg/g = 0.147368 g = 147.368 mg.
+    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(147.368, 3);
     expect(r.caffeinePerServingMg.min).toBeCloseTo(140, 9);
     expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
   });
@@ -376,8 +396,9 @@ describe('calculate: label values are read once, from own properties (review M1)
     };
     const r = ok({ overrides: [entry as { ingredientId: string; caffeinePercent: number }] });
     expect(reads).toBe(1);
-    // 140 mg × 0.9 / 990 mg/g = 127.2727 mg, computed with the validated 99 %.
-    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(127.2727, 3);
+    // The validated 99 % lies inside the sourced 985–1015 mg/g, so the maximum applies (spec 12.6):
+    // 140 mg × 0.9 / 1015 mg/g = 124.1379 mg. The second read (1 %) would have given 140 × 0.9 / 10 g.
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(124.1379, 3);
     expect(r.labelValues).toStrictEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }]);
   });
 

@@ -142,6 +142,32 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         }
       }));
 
+    test('a label caffeine % inside the sourced range is never assumed below the sourced maximum (spec 12.6)', () => {
+      let inRange = 0;
+      forEveryResult((input, r) => {
+        const base = data.bases.find((b) => b.id === input.baseId)!;
+        const shareSum = base.caffeineShare.reduce((sum, e) => sum + e.share, 0);
+        for (const o of input.overrides ?? []) {
+          const sourced = data.ingredients.find((i) => i.id === o.ingredientId)?.caffeineMgPerG;
+          if (o.caffeinePercent === undefined || sourced === undefined) continue;
+          if (o.caffeinePercent * 10 < sourced.min || o.caffeinePercent * 10 > sourced.max) continue;
+          inRange += 1;
+          const share = base.caffeineShare.find((e) => e.ingredient === o.ingredientId)!.share / shareSum;
+          const grams = r.perServing.find((a) => a.ingredientId === o.ingredientId)!.mg / 1000;
+          expect(grams * sourced.max).toBeLessThanOrEqual(r.caffeineTargetMg * share * (1 + 1e-12));
+          expect(grams * sourced.max).toBeLessThanOrEqual(r.caffeineTargetMg * (1 + 1e-12));
+        }
+      });
+      const overridable = data.bases.some((b) =>
+        b.caffeineShare.some((e) => {
+          const i = data.ingredients.find((x) => x.id === e.ingredient);
+          const r = i?.caffeineOverridePercent;
+          return r !== undefined && i!.caffeineMgPerG !== undefined && r.max * 10 >= i!.caffeineMgPerG.min && r.min * 10 <= i!.caffeineMgPerG.max;
+        }),
+      );
+      if (overridable) expect(inRange).toBeGreaterThan(0);
+    });
+
     test('everything physically fits into the capsules and nothing is negative', () =>
       forEveryResult((input, r) => {
         const density = new Map(data.ingredients.map((i) => [i.id, i.bulkDensityGPerMl]));

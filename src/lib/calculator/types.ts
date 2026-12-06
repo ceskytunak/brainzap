@@ -31,7 +31,7 @@ export interface CalculatorInput {
 /** A value the user read off the package of the product they bought (spec 12.2). Exactly one field is set. */
 export interface IngredientOverride {
   ingredientId: string;
-  /** Caffeine content in % (caffeine sources). Taken as exact. */
+  /** Caffeine content in % (caffeine sources). Taken as exact only outside the sourced range (spec 12.6). */
   caffeinePercent?: number;
   /** Extract ratio n for an n:1 extract (fixed actives). 1 = plain dried material. */
   extractRatio?: number;
