@@ -230,7 +230,7 @@ describe('unfeasible advice', () => {
     render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
 
   test('with modules it suggests removing one', () => {
-    view({ ...baseInput, moduleIds: ['ginseng'] });
+    view({ ...baseInput, moduleIds: ['bacopa'] });
     expect(screen.getByText(/Odeberte některý modul/)).toBeTruthy();
   });
 
@@ -258,7 +258,7 @@ describe('placeholders', () => {
     const outcomes: [CalculatorOutcome, CalculatorInput][] = [
       [calculate(okInput, fixtureDataset), okInput],
       [calculate(maxInput, fixtureDataset), maxInput],
-      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['ginseng'] }],
+      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['bacopa'] }],
       [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, baseInput],
       [{ kind: 'unfeasible', reason: 'daily_limit_below_one' }, baseInput],
       [{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }, { field: 'batchServings', code: 'not_integer' }] }, baseInput],

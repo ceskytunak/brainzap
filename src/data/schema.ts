@@ -68,6 +68,11 @@ export const ingredientSchema = z
       .strictObject({ min: z.number().min(1), max: z.number().min(1) })
       .refine((r) => r.min <= r.max, 'extractRatioOverride.min must be <= max')
       .optional(),
+    /**
+     * The user must say which form they bought: the default powder, or a label value (spec 12.5).
+     * Only meaningful with override bounds.
+     */
+    formChoiceRequired: z.boolean().optional(),
     bulkDensityGPerMl: z.number().positive(),
     ...provenance,
   })
@@ -96,6 +101,13 @@ export const ingredientSchema = z
         path: ['extractRatioOverride'],
         message: 'only module_active ingredients may declare extractRatioOverride',
       });
+    }
+    if (
+      ingredient.formChoiceRequired !== undefined &&
+      ingredient.caffeineOverridePercent === undefined &&
+      ingredient.extractRatioOverride === undefined
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['formChoiceRequired'], message: 'formChoiceRequired needs override bounds' });
     }
   });
 export type Ingredient = z.infer<typeof ingredientSchema>;
@@ -201,10 +213,32 @@ export const datasetSchema = z
       expectUnique(fixed.map((entry) => entry.ingredient), ['bases', b, 'fixedActives']);
     });
 
+    // A fixed active's extract ratio applies to the base's dose; a module dose of the
+    // same ingredient would escape it (spec 12.5).
+    const fixedIn = new Map<string, string>();
+    for (const base of data.bases) {
+      for (const entry of base.fixedActives ?? []) if (!fixedIn.has(entry.ingredient)) fixedIn.set(entry.ingredient, base.id);
+    }
+    // An extract ratio scales a fixed active's mass; anywhere else it would mean nothing.
+    data.ingredients.forEach((ingredient, i) => {
+      if (ingredient.extractRatioOverride !== undefined && !fixedIn.has(ingredient.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ingredients', i, 'extractRatioOverride'],
+          message: 'extractRatioOverride is only for fixed actives',
+        });
+      }
+    });
+
     data.modules.forEach((module, m) => {
-      module.ingredients.forEach((entry, e) =>
-        expectRole(entry.ingredient, 'module_active', ['modules', m, 'ingredients', e, 'ingredient']),
-      );
+      module.ingredients.forEach((entry, e) => {
+        const path = ['modules', m, 'ingredients', e, 'ingredient'];
+        expectRole(entry.ingredient, 'module_active', path);
+        const baseId = fixedIn.get(entry.ingredient);
+        if (baseId !== undefined) {
+          ctx.addIssue({ code: 'custom', path, message: `"${entry.ingredient}" is a fixed active of base "${baseId}"` });
+        }
+      });
       expectUnique(module.ingredients.map((entry) => entry.ingredient), ['modules', m, 'ingredients']);
     });
   });

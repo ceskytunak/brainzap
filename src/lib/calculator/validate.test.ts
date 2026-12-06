@@ -41,7 +41,7 @@ describe('validateInput', () => {
     expect(errorsFor({ moduleIds: ['nope'] })).toEqual([{ field: 'moduleIds', code: 'unknown_id' }]);
   });
   test('duplicate modules are rejected', () =>
-    expect(errorsFor({ moduleIds: ['ginseng', 'ginseng'] })).toEqual([{ field: 'moduleIds', code: 'duplicate' }]),
+    expect(errorsFor({ moduleIds: ['bacopa', 'bacopa'] })).toEqual([{ field: 'moduleIds', code: 'duplicate' }]),
   );
 });
 

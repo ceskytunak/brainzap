@@ -82,11 +82,13 @@ describe('calculate: modules', () => {
   test('module ingredients are added at their fixed dose', () => {
     expect(mgOf(ok({ moduleIds: ['b_vitamins'] }), 'vitamin_b6')).toBe(1.4);
   });
-  test('ginseng with max at 80 kg fits three 00 capsules', () => {
-    expect(ok({ mode: 'max', moduleIds: ['ginseng'] }).capsulesPerServing).toBe(3);
+  // Bacopa 500 mg at 0.5 g/ml adds 1.0 ml; balanced 80 kg actives 1.1151 ml → 2.1151 ml.
+  // 00: 2.1151 / 0.855 = 2.47 → 3 capsules; 0: 2.1151 / 0.612 = 3.46 → 4 capsules.
+  test('bacopa with balanced at 80 kg fits three 00 capsules', () => {
+    expect(ok({ moduleIds: ['bacopa'] }).capsulesPerServing).toBe(3);
   });
-  test('ginseng with max at 80 kg does not fit 0 capsules', () => {
-    expect(calculate({ ...baseInput, mode: 'max', moduleIds: ['ginseng'], capsuleSize: '0' }, fixtureDataset)).toEqual({
+  test('bacopa with balanced at 80 kg does not fit 0 capsules', () => {
+    expect(calculate({ ...baseInput, moduleIds: ['bacopa'], capsuleSize: '0' }, fixtureDataset)).toEqual({
       kind: 'unfeasible',
       reason: 'too_many_capsules',
       capsulesNeeded: 4,
@@ -313,13 +315,14 @@ describe('calculate: fixed actives and overrides (spec 12)', () => {
     }
   });
 
-  test('a UL is enforced on the summed dose when base and module share an ingredient', () => {
+  test('a UL is enforced on the summed dose against the smallest UL when two modules share an ingredient', () => {
+    // A fixed active may not appear in a module (spec 12.5), so two modules share vitamin B6 instead.
     const data = structuredClone(fixtureDataset);
-    data.modules.find((m) => m.id === 'ginseng')!.ingredients[0]!.ulMgPerDay = 2000;
-    // 400 mg (base) + 300 mg (module) = 700 mg per serving → 2000 / 700 = 2.86 → 2.
-    // Checked per module entry alone it would be 2000 / 300 → 3 (capped), so this pins the summing.
-    data.modules.find((m) => m.id === 'ginseng')!.ingredients[0]!.mgPerServing = 300;
-    const outcome = calculate({ ...g, weightKg: 40, mode: 'light', moduleIds: ['ginseng'] }, data);
+    data.modules.push({ ...structuredClone(data.modules[0]!), id: 'b_extra', ingredients: [{ ingredient: 'vitamin_b6', mgPerServing: 2, ulMgPerDay: 8 }] });
+    // 1.4 mg + 2 mg = 3.4 mg per serving. Smallest UL: 8 / 3.4 = 2.35 → 2.
+    // Each entry alone: 12 / 1.4 and 8 / 2 → 3 (capped); summed against the larger UL: 12 / 3.4 → 3.
+    // Caffeine alone (40 kg light, 40 mg) allows the ceiling of 3, so only summing with the smallest UL gives 2.
+    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins', 'b_extra'] }, data);
     expect(outcome.kind).toBe('ok');
     if (outcome.kind === 'ok') expect(outcome.result.maxServingsPerDay).toBe(2);
   });

@@ -17,6 +17,6 @@ describe('the fixture exercises the interesting paths', () => {
       batchServings: 60,
     };
     expect(calculate({ ...input, mode: 'balanced', moduleIds: [], capsuleSize: '00' }, fixtureDataset).kind).toBe('ok');
-    expect(calculate({ ...input, mode: 'max', moduleIds: ['ginseng'], capsuleSize: '0' }, fixtureDataset).kind).toBe('unfeasible');
+    expect(calculate({ ...input, mode: 'max', moduleIds: ['bacopa'], capsuleSize: '0' }, fixtureDataset).kind).toBe('unfeasible');
   });
 });

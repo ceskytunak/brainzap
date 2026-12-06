@@ -65,7 +65,7 @@ describe('drafts', () => {
   test('a single draft blocks the production gate', () => {
     const data = clone();
     data.modules[1]!.status = 'draft';
-    expect(() => assertNoDrafts(data)).toThrow('Production build refused: unapproved data entries: module:ginseng');
+    expect(() => assertNoDrafts(data)).toThrow('Production build refused: unapproved data entries: module:bacopa');
   });
 });
 
@@ -242,5 +242,42 @@ describe('spec 12: fixed actives and override bounds', () => {
     const wrongRole = raw();
     ing(wrongRole, 'beetroot').extractRatioOverride = { min: 1, max: 4 };
     expect(() => parseDataset(wrongRole)).toThrow(/only module_active ingredients may declare extractRatioOverride/);
+  });
+});
+
+describe('spec 12.5: form choice and fixed actives', () => {
+  const raw = () => clone() as any;
+  const ing = (data: any, id: string) => data.ingredients.find((i: any) => i.id === id);
+
+  test('a module may not contain an ingredient that is a fixed active of a base', () => {
+    const data = raw();
+    data.modules.push({ ...structuredClone(data.modules[0]), id: 'ginseng_extra', ingredients: [{ ingredient: 'panax_ginseng', mgPerServing: 200 }] });
+    expect(() => parseDataset(data)).toThrow(/"panax_ginseng" is a fixed active of base "with_ginseng"/);
+  });
+  test('extractRatioOverride only on an ingredient that is a fixed active of some base', () => {
+    const data = raw();
+    ing(data, 'vitamin_b6').extractRatioOverride = { min: 1, max: 4 };
+    expect(() => parseDataset(data)).toThrow(/extractRatioOverride is only for fixed actives/);
+    const noBase = raw();
+    delete noBase.bases.find((b: any) => b.id === 'with_ginseng').fixedActives;
+    expect(() => parseDataset(noBase)).toThrow(/extractRatioOverride is only for fixed actives/);
+  });
+  test('formChoiceRequired needs override bounds', () => {
+    const data = raw();
+    ing(data, 'matcha').formChoiceRequired = true;
+    expect(() => parseDataset(data)).toThrow(/formChoiceRequired needs override bounds/);
+    ing(data, 'matcha').formChoiceRequired = false;
+    expect(() => parseDataset(data)).toThrow(/formChoiceRequired needs override bounds/);
+    const guarana = raw();
+    ing(guarana, 'guarana').formChoiceRequired = true;
+    expect(() => parseDataset(guarana)).not.toThrow();
+  });
+  test('the fixture ginseng requires a form choice, with the owner-approved ratio 1–7:1', () => {
+    expect(ing(raw(), 'panax_ginseng')).toMatchObject({ formChoiceRequired: true, extractRatioOverride: { min: 1, max: 7 } });
+  });
+  test('the fixture has no module ingredient that is a fixed active', () => {
+    const fixed = new Set(fixtureDataset.bases.flatMap((b) => (b.fixedActives ?? []).map((f) => f.ingredient)));
+    const inModules = fixtureDataset.modules.flatMap((m) => m.ingredients.map((e) => e.ingredient));
+    expect(inModules.filter((id) => fixed.has(id))).toEqual([]);
   });
 });
