@@ -414,3 +414,14 @@ Rozhodnutí vlastníka k dávkám (rešerše v `docs/research/`): ženšen 600 m
 sušeného kořene na dávku, povolený poměr extraktu 1–7:1; bacopa 500 mg nati
 na dávku jako modul; gotu kola se nezařazuje (EMA odmítla monografii pro
 vnitřní užití kvůli hepatotoxicitě).
+
+### 12.6 Upřesnění po závěrečné recenzi (2026-12-06)
+
+- **Extrakt bez poměru se nepočítá.** Volba formy u ženšenu má tři možnosti:
+  - „Mletý sušený kořen – na obalu není slovo extrakt ani poměr“,
+  - „Extrakt – na obalu je poměr, např. 4:1“ (zadá se n),
+  - „Extrakt bez uvedeného poměru“.
+
+  Třetí možnost výsledek nespočítá a vysvětlí, že takový výrobek nelze bezpečně dávkovat.
+- **Údaj z obalu nikdy nesníží předpokládaný obsah kofeinu pod výchozí maximum.** Pokud hodnota z obalu leží uvnitř zdrojovaného rozsahu suroviny, počítá se s horní mezí rozsahu (výchozí cesta). Hodnota mimo rozsah znamená nestandardní výrobek a bere se jako přesná. Výchozí rozsah se v popisku zobrazuje nejvýše do 100 %.
+- §12.1: pole se v datech jmenuje `ingredient`, ne `ingredientId`. §12.2: povolený poměr extraktu ženšenu je 1–7 (rozhodnutí vlastníka).
