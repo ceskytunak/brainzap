@@ -1,0 +1,52 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# test output
+test-results/
+playwright-report/
+
+# logs
+npm-debug.log*
+
+# environment
+.env
+.env.*
+.envrc
+
+# firebase
+.firebase/
+firebase-debug.log
+
+# editor / os
+.vscode/
+.idea/
+.DS_Store
+
+# terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# secrets: defence in depth. Comments sit on their own lines because
+# .gitignore has no trailing-comment syntax.
+*.pem
+*.key
+*.p12
+*-key.json
+*-credentials.json
+service-account*.json
+
+# may carry secrets
+*.tfvars
+*.tfvars.json
+!example.tfvars
