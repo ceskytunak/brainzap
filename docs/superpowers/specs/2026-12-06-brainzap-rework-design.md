@@ -299,7 +299,7 @@ přibydou TXT pro ověření, který Firebase vyžaduje, a záznam `brainzap` CN
   `production` a povinným schválením. Akce jsou pinnuté na SHA.
 
 **`firebase.json`:** `cleanUrls` a bezpečnostní hlavičky převzaté z cybrainia
-(CSP jen s `'self'`, HSTS, nosniff, Referrer-Policy, frame-ancestors none).
+(CSP bez `'unsafe-inline'`: `'self'` plus sha256 hashe inline skriptů, kterými Astro hydratuje ostrov kalkulačky; HSTS, nosniff, Referrer-Policy, frame-ancestors none).
 
 **Pořadí spuštění:** bootstrap, main, PR s DNS v `jakubkriz_tech`, vydání
 certifikátu a pak první deploy. Repo `brainzap-app` se archivuje (bez mazání)
@@ -323,3 +323,20 @@ až po spuštění webu.
    povolené, modul se nevytvoří.
 3. Dostupnost ID hosting site `brainzap` ověří Terraform. Náhradní ID je
    `brainzap-web`.
+
+## 11. Změny po implementaci plánu 1 (2026-12-06)
+
+- **CSP (sekce 8):** Astro hydratuje React ostrov dvěma inline skripty. CSP je
+  proto povoluje přesnými sha256 hashi, ne přes `'unsafe-inline'`. Hashe
+  počítá `npm run csp:hashes` a `npm run csp:check` zastaví CI i nasazení,
+  když přestanou sedět (např. po upgradu Astra).
+- **Lint v CI (sekce 7):** roli lintu plní `astro check` se striktním
+  tsconfigem; ESLint se nepřidává, dokud nebude potřeba.
+- **Limity modulů (sekce 4):** UL je u každé ingredience
+  (`ingredients[].ulMgPerDay`), pole `nrvPercent` vypadlo.
+- **Produkční pojistka:** běží jako Astro integrace při každém buildu,
+  nezávisle na tom, co stránky importují. Neplatná hodnota
+  `BRAINZAP_REQUIRE_APPROVED` build zastaví.
+- **Obrázek na pozadí (sekce 6.3):** zatím není; přesouvá se do plánu 2
+  spolu s ostatním obsahem.
+

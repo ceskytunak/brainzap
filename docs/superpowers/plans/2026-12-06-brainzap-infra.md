@@ -454,8 +454,9 @@ git commit -m "feat(infra): add Firebase Hosting site, custom domain and keyless
 
 **Files:**
 - Create: `firebase.json`, `.firebaserc`
+- Modify: `.github/workflows/ci.yml` (one step)
 
-The headers are copied from cybrainia.cz. `script-src 'unsafe-inline'` is required: Astro hydrates the React island with an inline script. HSTS here leaves out `preload`, because preloading is decided for the apex `cybrainia.cz`, not per subdomain.
+The headers are copied from cybrainia.cz. There is no `'unsafe-inline'`. Astro hydrates the React island with two inline scripts and one inline style, and the CSP allows exactly those by their sha256 hashes. Plan 1's `npm run csp:check` fails the deploy and preview workflows whenever a build's inline hashes differ from this file, e.g. after an Astro upgrade; it prints the directive values to paste. HSTS here leaves out `preload`, because preloading is decided for the apex `cybrainia.cz`, not per subdomain.
 
 - [ ] **Step 1: Create `firebase.json`**
 
@@ -479,7 +480,7 @@ The headers are copied from cybrainia.cz. `script-src 'unsafe-inline'` is requir
             { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; manifest-src 'self'"
+              "value": "default-src 'none'; script-src 'self' 'sha256-1BvDVWLr3QCC20uHhUDi27eDFVJpk1uMQJGIWKUks2I=' 'sha256-xKBggZ2csD5Lp4tQr9izOLUTCZc1Nf4gged/rUHQ2+Y='; style-src 'self' 'sha256-vv9IoKo7BSLbWcUHr3tNmfNVmm5L/9Cfn2H6LMk7/ow='; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'; manifest-src 'self'"
             }
           ]
         },
@@ -522,12 +523,23 @@ Expected: `Channel URL (brainzap): https://brainzap--smoke-<hash>.web.app`. Open
 - [ ] **Step 4: Check the headers on the channel**
 
 Run: `curl -sI <channel URL>/michacka | grep -iE 'content-security-policy|strict-transport|x-frame'`
-Expected: all three present.
+Expected: all three present. Then open `<channel URL>/michacka` in Chrome with DevTools open, compute a blend, and confirm the console shows no CSP violation.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Check the CSP hashes in CI too**
+
+Now that `firebase.json` exists, make pull-request CI fail on hash drift, e.g. a Dependabot bump of Astro, instead of only at deploy. In `.github/workflows/ci.yml`, replace the step `- run: npm run csp:hashes` with:
+
+```yaml
+      - run: npm run csp:check
+```
+
+Run: `npm run build && npm run csp:check`
+Expected: `CSP hashes are up to date.` and exit 0.
+
+- [ ] **Step 6: Commit**
 
 ```bash
-git add firebase.json .firebaserc
+git add firebase.json .firebaserc .github/workflows/ci.yml
 git commit -m "feat(hosting): add Firebase Hosting config with strict security headers"
 ```
 
@@ -581,6 +593,18 @@ jobs:
         env:
           BRAINZAP_REQUIRE_APPROVED: '1'
 
+      # The CSP in firebase.json pins the hashes of Astro's inline scripts; an
+      # Astro upgrade that changes them must update firebase.json first.
+      - run: npm run csp:check
+
+      # Second, independent check: no page in the output may carry the draft banner.
+      - name: Refuse draft output
+        run: |
+          if grep -rlq 'class="draft-banner"' dist; then
+            echo "::error::dist contains the draft banner; refusing to deploy"
+            exit 1
+          fi
+
       # No credentials_json. No key file. The token lives one hour and is
       # scoped to this repository by the provider's attribute_condition.
       - name: Authenticate to Google Cloud
@@ -630,6 +654,9 @@ jobs:
       # Drafts ARE allowed here: previews exist to review unapproved content.
       # The draft banner is shown on every page while any draft exists.
       - run: npm run build
+
+      # The CSP in firebase.json pins the hashes of Astro's inline scripts.
+      - run: npm run csp:check
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -781,27 +808,30 @@ curl -sI https://brainzap.cybrainia.cz/michacka | grep -i content-security-polic
 
 Expected: `200`, `0` (no draft banner), and the CSP header.
 
-- [ ] **Step 3: Let the smoke tests target a deployed URL.** Replace `playwright.config.ts` with this version. When `PLAYWRIGHT_BASE_URL` is set it uses that URL and starts no local server; otherwise it behaves exactly as before:
+- [ ] **Step 3: Let the smoke tests target a deployed URL.** Replace `playwright.config.ts` with this version. When `PLAYWRIGHT_BASE_URL` is set it uses that URL, starts no local server and skips the CSP spec (which serves `dist/` itself); otherwise it behaves exactly as before:
 
 ```ts
 import { defineConfig, devices } from '@playwright/test';
 
-// Smoke tests run against the production build served by `astro preview`,
-// or against a deployed site when PLAYWRIGHT_BASE_URL is set.
+// Locally: smoke and CSP tests run against the production build served by
+// `astro preview`. With PLAYWRIGHT_BASE_URL set, the smoke tests run against
+// that deployed URL instead and no local server starts. The CSP spec serves
+// dist/ itself, so it only makes sense locally and is skipped in that mode.
 const deployedUrl = process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: deployedUrl ? ['**/csp.spec.ts'] : [],
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL: deployedUrl ?? 'http://localhost:4321' },
+  use: { baseURL: deployedUrl ?? 'http://localhost:4322', trace: 'on-first-retry' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: deployedUrl
     ? undefined
     : {
-        command: 'npm run preview -- --port 4321 --ignore-lock',
-        url: 'http://localhost:4321',
-        reuseExistingServer: !process.env.CI,
+        command: 'npm run preview -- --port 4322 --ignore-lock',
+        url: 'http://localhost:4322',
+        reuseExistingServer: false,
         timeout: 60_000,
       },
 });
@@ -810,8 +840,8 @@ export default defineConfig({
 Run: `PLAYWRIGHT_BASE_URL=https://brainzap.cybrainia.cz npx playwright test`
 Expected: `3 passed`.
 
-Run: `npm run build && npm run test:e2e`
-Expected: `3 passed` (local mode unchanged).
+Run: `npm run test:e2e` (it builds first)
+Expected: `5 passed` (local mode unchanged: 3 smoke and 2 CSP).
 
 ```bash
 git add playwright.config.ts

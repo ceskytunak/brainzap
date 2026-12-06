@@ -43,6 +43,19 @@ Each one is small, and each is called out so the reviewer can veto it:
 6. **No ESLint.** `astro check` with Astro's strict tsconfig is the lint gate, which keeps the tooling small. Add ESLint later only if a real need appears.
 7. **Czech URLs** (`/michacka`, `/ingredience`, `/bezpecnost`) because they are user-facing. All identifiers and file names elsewhere are English.
 
+## Deviations made during execution (2026-12-06)
+
+Per-task code reviews hardened the code beyond the verbatim task text below. The repository, not this document, is the source of truth for these files; the task text records the starting point.
+
+- **Schema (Task 3):** `z.strictObject` everywhere; `caffeineMgPerG` only on caffeine sources; no duplicate ingredient within a base or module; `z.httpUrl()` for sources; trimmed non-empty text fields. Zod-free runtime constants (`SCREENING_FLAGS`) live in `src/data/constants.ts`, so zod never reaches the browser bundle.
+- **Calculator (Tasks 4–5):** caffeine shares are normalised by their sum; the per-serving maximum is clamped to the target after an assertion that catches real overshoot (relative 1e-12); `maxWholeUnits(limit, perUnit, cap)` replaces `floor(x + EPSILON)`, so daily and UL limits can only err low and never loop; malformed `screening`/`moduleIds` fail closed; the filler line is always present. The barrel exports only what the UI needs.
+- **Safety properties (Task 6):** dose caps are asserted exactly, with no tolerance; a non-vacuity guard requires at least 50 % `ok` outcomes; capsule fit is checked against the 0.9 fill factor.
+- **Production gate (Task 7):** the gate runs in an Astro integration (`src/integrations/draftGate.ts`, `astro:config:setup` on `build`), not as a side effect of a page importing `load.ts`. `BRAINZAP_REQUIRE_APPROVED` accepts only unset, `''`, `0` or `1`; anything else fails the build. The loader requires exactly the four YAML files and names the file in every parse error.
+- **Calculator UI (Task 9):** any form edit clears the result; the result states the weight and mode it was computed for; weight parsing is strict; outcomes are announced once, by moving focus to the outcome heading (no `aria-live`, no `role="alert"`); mode labels are interpolated from `MG_PER_KG` and avoid health-claim wording; the result shows the fill weight per capsule for the weighing check.
+- **Site (Tasks 10–11):** `build.inlineStylesheets: 'never'`; `scripts/csp-hashes.mjs` prints the sha256 hashes of Astro's inline island scripts and checks a `firebase.json` CSP against them, so hosting needs no `'unsafe-inline'`; `noindex` while any data is draft; skip link and visible focus ring; content copy revised to remove health claims; remaining UI strings moved to `ui.ts`.
+- **E2E and CI (Tasks 12–13):** a CSP spec serves `dist/` under the exact production policy, records `securitypolicyviolation` events and includes a positive control; preview runs on port 4322 and `test:e2e` builds first; CI uploads Playwright artifacts on failure and cancels in-progress runs only for pull requests.
+- **Test counts** differ from the plan text: 149 unit tests in 8 files and 5 e2e tests at the end of Plan 1.
+
 ## File structure
 
 ```
