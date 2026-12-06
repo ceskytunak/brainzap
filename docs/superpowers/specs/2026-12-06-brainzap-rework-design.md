@@ -128,7 +128,7 @@ type Module = {                       // volitelný doplněk s pevnou dávkou
   sources: Source[]
 }
 
-type CapsuleSize = { id: '0' | '00'; volumeMl: number }  // 0,68 a 0,95 ml
+type CapsuleSize = { id: '00'; volumeMl: number; fillMg: number }  // v3 (§14): jen 00, 0,95 ml, 600 mg
 
 type ScreeningFlag =
   | 'pregnancy_or_breastfeeding'
@@ -157,7 +157,7 @@ type Input = {
   screening: ScreeningFlag[]          // zaškrtnuté příznaky
   baseId: string
   moduleIds: string[]
-  capsuleSize: '0' | '00'
+  capsuleSize: '00'
   batchServings: number               // 10–200
 }
 ```
@@ -517,7 +517,7 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
 - **Automatické snížení (vlastník, 2026-12-06).** Když zvolený režim překročí limit kofeinu nebo se směs nevejde do kapsle (např. u kofeinu s nižší čistotou podle obalu), kalkulačka nekončí chybou. Plynule sníží podíl účinné směsi na největší hodnotu, která všechno splní:
   `f = min(podíl režimu, fillMg / M₁, limit / C₁)`. Zde M₁ je hmotnost účinné směsi a C₁ horní mez kofeinu při podílu 1 (se zadanými údaji z obalu) a limit = min(200, 3 × faktor snášenlivosti × kg).
   - Zbytek kapsle doplní řepa. Hmotnosti i dávky se mění lineárně s f.
-  - Výsledek i štítek uvedou: „Upraveno: X % účinné směsi místo Y % (důvod: limit kofeinu na hmotnost / objem kapsle).“ Výsledek nabídne i nejbližší slabší režim, pokud existuje.
+  - Výsledek i štítek uvedou: „Upraveno: X % účinné směsi místo Y % (důvod: limit kofeinu na dávku / objem kapsle). Skutečný podíl se zaokrouhluje dolů na 0,1 %; když by se rovnal požadovanému, text uvede „těsně pod Y %“.“ Výsledek nabídne i nejbližší slabší režim, pokud existuje.
   - Při minimální hmotnosti 40 kg je vždy f > 0, takže výsledek se vždy spočítá.
 - Pod 60 kg kalkulačka doporučí light. Jde jen o upozornění, výpočet nezablokuje.
 - Počet dávek denně je `min(3, ⌊400 / kofein na dávku⌋, ⌊UL / dávka⌋ pro každou složku s limitem)`.
