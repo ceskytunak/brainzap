@@ -4,16 +4,14 @@ import { describeSafetyProperties } from '../lib/calculator/safetyProperties';
 import type { CalculatorInput, Mode, Tolerance } from '../lib/calculator/types';
 import { dataset } from './load';
 
-// The seed has no modules and no multi-source base; the fixture run covers those paths.
 // The same invariants, on the data the site actually publishes.
 describeSafetyProperties('published dataset (src/data)', dataset);
 
 /*
- * Owner decision (docs/research/bulk-density.md): the published densities must keep the default
- * base within 3 size 00 capsules per serving at every weight and mode, with the plain ginseng
- * powder (the bulkiest choice).
+ * Spec 14: every weight, mode and tolerance of the default base either fits exactly one size 00
+ * capsule with a non-negative filler, or is refused as too strong for the weight. Nothing else.
  */
-describe('published dataset: capsule fit', () => {
+describe('published dataset: one capsule per serving', () => {
   const base = dataset.bases[0]!;
   const modes: Mode[] = ['light', 'balanced', 'max'];
   const tolerances: Tolerance[] = ['low', 'normal'];
@@ -22,7 +20,8 @@ describe('published dataset: capsule fit', () => {
     .filter((i) => i.formChoiceRequired === true)
     .map((i) => i.id);
 
-  test.each(modes)('the default base fits in at most 3 size 00 capsules in %s mode, 40–150 kg', (mode) => {
+  test.each(modes)('the default base fills one size 00 capsule in %s mode, 40–150 kg', (mode) => {
+    const fillMg = dataset.capsules.find((c) => c.id === '00')!.fillMg;
     for (const tolerance of tolerances) {
       for (const weightKg of weights) {
         const input: CalculatorInput = {
@@ -37,8 +36,13 @@ describe('published dataset: capsule fit', () => {
           confirmedDefaults,
         };
         const outcome = calculate(input, dataset);
-        expect(outcome.kind, `${weightKg} kg, ${mode}, ${tolerance}`).toBe('ok');
-        if (outcome.kind === 'ok') expect(outcome.result.capsulesPerServing).toBeLessThanOrEqual(3);
+        expect(['ok', 'mode_too_strong'], `${weightKg} kg, ${mode}, ${tolerance}`).toContain(outcome.kind);
+        if (outcome.kind === 'ok') {
+          expect(outcome.result.capsulesPerServing).toBe(1);
+          const total = outcome.result.perServing.reduce((sum, a) => sum + a.mg, 0);
+          expect(total).toBeCloseTo(fillMg, 9);
+          expect(outcome.result.perServing.every((a) => a.mg >= 0)).toBe(true);
+        }
       }
     }
   });

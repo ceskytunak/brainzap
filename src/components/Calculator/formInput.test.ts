@@ -8,7 +8,7 @@ const fields: FormFields = {
   weightKg: '80',
   mode: 'balanced',
   tolerance: 'normal',
-  baseId: 'easy',
+  baseId: 'strong',
   moduleIds: [],
   capsuleSize: '00',
   batchServings: '60',
@@ -36,16 +36,16 @@ describe('toCalculatorInput', () => {
   });
 
   test('a required form choice must be made', () => {
-    expect(kind({ baseId: 'with_ginseng' })).toBe('invalid');
-    expect(kind({ baseId: 'with_ginseng', formChoices: { panax_ginseng: 'powder' } })).toBe('ok');
-    expect(kind({ baseId: 'with_ginseng', formChoices: { panax_ginseng: 'unknown' } })).toBe('invalid');
-    expect(kind({ baseId: 'with_ginseng', formChoices: { panax_ginseng: 'extract' } })).toBe('invalid');
-    expect(kind({ baseId: 'with_ginseng', formChoices: { panax_ginseng: 'extract' }, labelValues: { panax_ginseng: '4' } })).toBe('ok');
+    expect(kind({ baseId: 'easy' })).toBe('invalid');
+    expect(kind({ baseId: 'easy', formChoices: { panax_ginseng: 'powder' } })).toBe('ok');
+    expect(kind({ baseId: 'easy', formChoices: { panax_ginseng: 'unknown' } })).toBe('invalid');
+    expect(kind({ baseId: 'easy', formChoices: { panax_ginseng: 'extract' } })).toBe('invalid');
+    expect(kind({ baseId: 'easy', formChoices: { panax_ginseng: 'extract' }, labelValues: { panax_ginseng: '4' } })).toBe('ok');
   });
 
   test('a ratio typed for the extract is dropped for the powder', () => {
     const input = toCalculatorInput(
-      { ...fields, baseId: 'with_ginseng', formChoices: { panax_ginseng: 'powder' }, labelValues: { panax_ginseng: '4' } },
+      { ...fields, baseId: 'easy', formChoices: { panax_ginseng: 'powder' }, labelValues: { panax_ginseng: '4' } },
       fixtureDataset,
     );
     expect(input.overrides).toEqual([]);

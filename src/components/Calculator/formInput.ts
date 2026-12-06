@@ -27,13 +27,13 @@ export function parseDecimal(text: string): number {
   return m ? Number(`${m[1]}.${m[2] ?? '0'}`) : Number.NaN;
 }
 
-/** Which label value an ingredient takes: % caffeine for caffeine sources, n:1 for fixed actives. */
+/** Which label value an ingredient takes: % caffeine for caffeine sources, n:1 for extract-ratio ingredients. */
 export const kindOf = (i: Ingredient) => (i.caffeineOverridePercent !== undefined ? 'caffeine' : 'ratio');
 
 /** The base's ingredients that take a label value, in the base's order. */
 export function overridableIngredients(dataset: Dataset, baseId: string): Ingredient[] {
   const base = dataset.bases.find((b) => b.id === baseId);
-  return (base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : [])
+  return (base ? base.recipe.map((e) => e.ingredient) : [])
     .map((id) => dataset.ingredients.find((i) => i.id === id))
     .filter((i): i is Ingredient => i !== undefined && (i.caffeineOverridePercent !== undefined || i.extractRatioOverride !== undefined));
 }

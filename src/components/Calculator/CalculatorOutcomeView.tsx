@@ -3,7 +3,6 @@ import { LOCALE_TAGS, type Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
 import {
   BATCH_SERVINGS,
-  MAX_CAPSULES_PER_SERVING,
   WEIGHT_KG,
   type CalculatorInput,
   type CalculatorOutcome,
@@ -95,14 +94,20 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
         <section aria-labelledby={headingId} className="calc-unfeasible">
           <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.unfeasible.title')}</h2>
           <p>
-            {outcome.reason === 'too_many_capsules'
-              ? t(
-                  locale,
-                  input.moduleIds.length > 0 ? 'calc.unfeasible.too_many_capsules' : 'calc.unfeasible.too_many_capsules.noModules',
-                  { max: MAX_CAPSULES_PER_SERVING },
-                )
+            {outcome.reason === 'capsule_overflow'
+              ? t(locale, 'calc.unfeasible.capsule_overflow')
               : t(locale, 'calc.unfeasible.daily_limit_below_one')}
-            {outcome.reason === 'too_many_capsules' && input.capsuleSize === '0' && ` ${t(locale, 'calc.unfeasible.capsule_hint')}`}
+          </p>
+        </section>
+      );
+    case 'mode_too_strong':
+      return (
+        <section aria-labelledby={headingId} className="calc-unfeasible">
+          <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.modeTooStrong.title')}</h2>
+          <p>
+            {outcome.strongestAllowed === null
+              ? t(locale, 'calc.modeTooStrong.none')
+              : t(locale, 'calc.modeTooStrong.suggest', { mode: t(locale, `calc.mode.name.${outcome.strongestAllowed}`) })}
           </p>
         </section>
       );
@@ -147,7 +152,7 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
             <dt>{t(locale, 'calc.result.maxPerDay')}</dt>
             <dd>{r.maxServingsPerDay}</dd>
           </dl>
-          {r.fixedActives.map((f) => (
+          {r.recipeActives.map((f) => (
             <p key={f.ingredientId} className="calc-fixed-active">
               {t(locale, 'calc.result.fixedActive', {
                 name: nameOf(f.ingredientId),

@@ -8,10 +8,10 @@ import { buildLabel, type LabelModel } from './buildLabel';
 
 const baseInput: CalculatorInput = {
   weightKg: 80,
-  mode: 'balanced',
+  mode: 'light',
   tolerance: 'normal',
   screening: [],
-  baseId: 'easy',
+  baseId: 'strong',
   moduleIds: [],
   capsuleSize: '00',
   batchServings: 30,
@@ -30,8 +30,8 @@ function label(patch: Partial<CalculatorInput>, data: Dataset = fixtureDataset):
 
 const withGinseng = (extractRatio?: number): Partial<CalculatorInput> =>
   extractRatio === undefined
-    ? { baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] }
-    : { baseId: 'with_ginseng', overrides: [{ ingredientId: 'panax_ginseng', extractRatio }] };
+    ? { baseId: 'easy', confirmedDefaults: ['panax_ginseng'] }
+    : { baseId: 'easy', overrides: [{ ingredientId: 'panax_ginseng', extractRatio }] };
 
 /** Every string anywhere in the model, so a check cannot miss a field. */
 function allTexts(value: unknown): string[] {
@@ -43,10 +43,10 @@ function allTexts(value: unknown): string[] {
 
 const warningIds = (l: LabelModel) => l.warnings.map((w) => w.id);
 
-describe('buildLabel: default fixture blend (80 kg, balanced, normal, 00)', () => {
-  // By hand from the fixture: 140 mg caffeine; anhydrous 140 × 0.9 / 1015 g = 124.1 mg,
-  // matcha 140 × 0.05 / 35 g = 200 mg, guarana 140 × 0.05 / 60 g = 116.7 mg; 1.115 ml of actives
-  // need 2 size-00 capsules (0.855 ml each), so beetroot fills (1.71 − 1.115) × 0.55 = 327.2 mg.
+describe('buildLabel: fixture `strong` blend (80 kg, light, normal, 00)', () => {
+  // By hand from the fixture: s = 600 / 400 = 1.5, light fills half the capsule: anhydrous
+  // 100 × 1.5 × 0.5 = 75 mg, matcha 225 mg, beetroot 300 mg. Caffeine 75 × 1.015 + 225 × 0.0518
+  // = 87.78 mg; 400 / 87.78 = 4.6, so the ceiling of 3 servings applies.
   const l = label({});
 
   test('header without the „doplněk stravy“ designation', () => {
@@ -56,33 +56,32 @@ describe('buildLabel: default fixture blend (80 kg, balanced, normal, 00)', () =
 
   test('caffeine statement: the caffeine warning, then the dose per serving', () => {
     expect(l.caffeineStatement.text).toBe('Obsahuje kofein (test).');
-    expect(l.caffeineStatement.servingText).toBe('(kofein 140 mg v 1 dávce = 2 kapsle)');
-    expect(l.caffeineStatement.caffeineMgPerServing).toBeCloseTo(140, 9);
-    expect(l.caffeineStatement.capsulesPerServing).toBe(2);
+    expect(l.caffeineStatement.servingText).toBe('(kofein 87,8 mg v 1 dávce = 1 kapsle)');
+    expect(l.caffeineStatement.caffeineMgPerServing).toBeCloseTo(87.78, 9);
+    expect(l.caffeineStatement.capsulesPerServing).toBe(1);
   });
 
   test('composition in descending order of mass, then the capsule shell', () => {
-    expect(l.composition.ingredientIds).toEqual(['beetroot', 'matcha', 'caffeine_anhydrous', 'guarana']);
-    expect(l.composition.text).toBe('Složení: červená řepa, matcha, kofein bezvodý, guarana, tobolka');
+    expect(l.composition.ingredientIds).toEqual(['beetroot', 'matcha', 'caffeine_anhydrous']);
+    expect(l.composition.text).toBe('Složení: červená řepa, matcha, kofein bezvodý, tobolka');
   });
 
   test('per-serving rows in the same order, with the caffeine total', () => {
-    expect(l.perServing.rows.map((r) => r.ingredientId)).toEqual(['beetroot', 'matcha', 'caffeine_anhydrous', 'guarana']);
+    expect(l.perServing.rows.map((r) => r.ingredientId)).toEqual(['beetroot', 'matcha', 'caffeine_anhydrous']);
     expect(l.perServing.rows.map((r) => r.text)).toEqual([
-      'červená řepa – 327,2 mg',
-      'matcha – 200 mg',
-      'kofein bezvodý – 124,1 mg',
-      'guarana – 116,7 mg',
+      'červená řepa – 300 mg',
+      'matcha – 225 mg',
+      'kofein bezvodý – 75 mg',
     ]);
     expect(l.perServing.rows[0]!.name).toBe('Červená řepa');
     expect(l.perServing.rows.every((r) => r.rootEquivalentMg === undefined && r.extractRatio === undefined)).toBe(true);
-    expect(l.perServing.caffeineMg).toBeCloseTo(140, 9);
-    expect(l.perServing.caffeineText).toBe('kofein celkem (ze všech složek) – 140 mg');
+    expect(l.perServing.caffeineMg).toBeCloseTo(87.78, 9);
+    expect(l.perServing.caffeineText).toBe('kofein celkem (ze všech složek) – 87,8 mg');
   });
 
   test('dosage: the most servings a day and the capsules', () => {
-    expect(l.dosage).toMatchObject({ servingsPerDay: 2, capsulesPerServing: 2, capsulesPerDay: 4 });
-    expect(l.dosage.text).toBe('Doporučené denní dávkování: 2 kapsle v 1 dávce, nejvýše 2× denně, tj. nejvýše 4 kapsle za den.');
+    expect(l.dosage).toMatchObject({ servingsPerDay: 3, capsulesPerServing: 1, capsulesPerDay: 3 });
+    expect(l.dosage.text).toBe('Doporučené denní dávkování: 1 kapsle v 1 dávce, nejvýše 3× denně, tj. nejvýše 3 kapsle za den.');
   });
 
   test('no label values without overrides', () => expect(l.labelValues).toBeNull());
@@ -98,16 +97,26 @@ describe('buildLabel: default fixture blend (80 kg, balanced, normal, 00)', () =
 });
 
 describe('buildLabel: ginseng', () => {
+  // Light mode, spec 14.4: ginseng 70.977 mg dried root; a 4:1 extract weighs 70.977 / 4 = 17.744 mg.
   test('the extract line states the dried-root equivalent', () => {
     const l = label(withGinseng(4));
     const row = l.perServing.rows.find((r) => r.ingredientId === 'panax_ginseng')!;
-    expect(row.text).toBe('ženšen, extrakt 4:1 – 100 mg, odpovídá 400 mg sušeného kořene');
-    expect(row).toMatchObject({ mg: 100, rootEquivalentMg: 400, extractRatio: 4 });
+    expect(row.text).toBe('ženšen, extrakt 4:1 – 17,7 mg, odpovídá 71 mg sušeného kořene');
+    expect(row).toMatchObject({ extractRatio: 4 });
+    expect(row.mg).toBeCloseTo(17.744, 3);
+    expect(row.rootEquivalentMg).toBeCloseTo(70.977, 3);
   });
 
   test('the plain root powder is an ordinary row with its raw numbers', () => {
     const row = label(withGinseng()).perServing.rows.find((r) => r.ingredientId === 'panax_ginseng')!;
-    expect(row).toMatchObject({ text: 'ženšen – 400 mg', mg: 400, rootEquivalentMg: 400, extractRatio: 1 });
+    expect(row).toMatchObject({ text: 'ženšen – 71 mg', extractRatio: 1 });
+    expect(row.mg).toBeCloseTo(70.977, 3);
+    expect(row.rootEquivalentMg).toBe(row.mg);
+  });
+
+  test('every recipe entry above 0 mg is a row, the vitamins included', () => {
+    const ids = label(withGinseng()).perServing.rows.map((r) => r.ingredientId);
+    expect(ids).toEqual(['beetroot', 'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6', 'vitamin_b12']);
   });
 
   test('label values are echoed with the accuracy sentence', () => {
@@ -120,35 +129,24 @@ describe('buildLabel: ginseng', () => {
     expect(warningIds(label(withGinseng()))).toContain('ginseng_duration');
     expect(warningIds(label(withGinseng(4)))).toContain('ginseng_duration');
     expect(warningIds(label({}))).not.toContain('ginseng_duration');
-    expect(warningIds(label({ moduleIds: ['b_vitamins'] }))).not.toContain('ginseng_duration');
   });
 });
 
 describe('buildLabel: warning scopes', () => {
-  /** The fixture with a module warning, to check that module scopes follow the blend too. */
-  const withModuleWarning = structuredClone(fixtureDataset);
-  withModuleWarning.warnings.push({ ...withModuleWarning.warnings[0]!, id: 'b6_note', scope: { module: 'b_vitamins' }, text: { cs: 'B6 (test).' }, order: 2.5 });
-
+  // Modules are not offered in v3 (spec 14.5), so module-scoped warnings are not exercised here.
   const blends: Partial<CalculatorInput>[] = [
     {},
-    { moduleIds: ['b_vitamins'] },
-    { mode: 'light', moduleIds: ['b_vitamins', 'bacopa'] },
+    { mode: 'balanced' },
     withGinseng(),
     { ...withGinseng(7), tolerance: 'low', capsuleSize: '0' },
   ];
 
   test.each(blends)('every general and storage warning, and the caffeine statement, are always present: %j', (patch) => {
-    const l = label(patch, withModuleWarning);
-    const always = withModuleWarning.warnings.filter((w) => w.scope === 'general' || w.scope === 'storage').map((w) => w.id);
+    const l = label(patch);
+    const always = fixtureDataset.warnings.filter((w) => w.scope === 'general' || w.scope === 'storage').map((w) => w.id);
     expect(always.length).toBeGreaterThan(0);
     for (const id of always) expect(warningIds(l)).toContain(id);
     expect(l.caffeineStatement.text).toBe('Obsahuje kofein (test).');
-  });
-
-  test('a module warning appears only with that module, in order', () => {
-    expect(warningIds(label({ moduleIds: ['b_vitamins'] }, withModuleWarning))).toEqual(['dose_not_exceed', 'b6_note', 'keep_from_children']);
-    expect(warningIds(label({ moduleIds: ['bacopa'] }, withModuleWarning))).not.toContain('b6_note');
-    expect(warningIds(label({}, withModuleWarning))).not.toContain('b6_note');
   });
 });
 
@@ -170,11 +168,14 @@ describe('buildLabel: no health claims', () => {
   const DENYLIST = ['soustředění', 'energie', 'výkon', 'únav', 'paměť'];
   const labels: [string, LabelModel][] = [
     ['fixture default', label({})],
-    ['fixture with ginseng extract and modules', label({ ...withGinseng(4), moduleIds: ['b_vitamins', 'bacopa'], mode: 'light' })],
+    ['fixture with ginseng extract', label({ ...withGinseng(4), mode: 'max' })],
     [
       'published default',
       label(
-        { confirmedDefaults: publishedDataset.ingredients.filter((i) => i.formChoiceRequired === true).map((i) => i.id) },
+        {
+          baseId: publishedDataset.bases[0]!.id,
+          confirmedDefaults: publishedDataset.ingredients.filter((i) => i.formChoiceRequired === true).map((i) => i.id),
+        },
         publishedDataset,
       ),
     ],

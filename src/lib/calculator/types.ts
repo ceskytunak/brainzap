@@ -11,6 +11,7 @@ export interface CalculatorInput {
   /** Flags the user ticked in the safety screen. Any flag blocks the calculation. */
   screening: ScreeningFlag[];
   baseId: string;
+  /** Modules are not offered in v3 (spec 14.5): any entry makes the input invalid. */
   moduleIds: string[];
   capsuleSize: CapsuleSizeId;
   batchServings: number;
@@ -33,7 +34,7 @@ export interface IngredientOverride {
   ingredientId: string;
   /** Caffeine content in % (caffeine sources). Taken as exact only outside the sourced range (spec 12.6). */
   caffeinePercent?: number;
-  /** Extract ratio n for an n:1 extract (fixed actives). 1 = plain dried material. */
+  /** Extract ratio n for an n:1 extract (recipe ingredients with extract-ratio bounds). 1 = plain dried material. */
   extractRatio?: number;
 }
 
@@ -66,24 +67,37 @@ export interface BatchLine {
   grams: number;
 }
 
-export type Warning = 'max_mode' | 'geometric_dilution' | 'daily_limit_low';
+export type Warning =
+  | 'max_mode'
+  /** Under 60 kg in a mode other than light: a recommendation, never a block (spec 14.3). */
+  | 'light_recommended'
+  | 'daily_limit_low';
+
+/**
+ * A recipe ingredient with an extract-ratio bound (ginseng). `mg` is the mass that goes into the
+ * blend; `rootEquivalentMg` is the dose in dried-material equivalents, which the UL counts.
+ */
+export interface RecipeActive {
+  ingredientId: string;
+  mg: number;
+  rootEquivalentMg: number;
+  extractRatio: number;
+}
 
 export interface CalculatorResult {
-  caffeineTargetMg: number;
   /**
-   * Real caffeine per serving: depends on where in its range each source falls.
-   * After clamping, `max` equals `caffeineTargetMg` and `min <= max`.
+   * Real caffeine per serving: depends on where in its range each source falls. `max` uses the
+   * upper content bounds (or the exact label value) and is what every cap is checked against.
    */
   caffeinePerServingMg: { min: number; max: number };
+  /** Always 1 in v3: one serving is one capsule (spec 14.1). */
   capsulesPerServing: number;
+  /** Every recipe entry, in recipe order, then the filler. Together they weigh the capsule's fillMg. */
   perServing: IngredientAmount[];
-  /**
-   * The base's fixed actives. `mg` is the mass that goes into the blend; `rootEquivalentMg`
-   * is the dose in dried-material equivalents, which the UL counts.
-   */
-  fixedActives: { ingredientId: string; mg: number; rootEquivalentMg: number; extractRatio: number }[];
+  recipeActives: RecipeActive[];
   /** The label values used, echoed so the UI can say the result depends on them. */
   labelValues: IngredientOverride[];
+  /** Equal to `perServing` (one capsule per serving); kept for the UI until Task 4. */
   perCapsule: IngredientAmount[];
   batch: BatchLine[];
   batchCapsules: number;
@@ -95,6 +109,12 @@ export type CalculatorOutcome =
   /** `flags` may be empty for malformed input (e.g. a non-array screening); the UI must then show a generic reason. */
   | { kind: 'blocked'; flags: ScreeningFlag[] }
   | { kind: 'invalid'; errors: InputError[] }
-  | { kind: 'unfeasible'; reason: 'too_many_capsules'; capsulesNeeded: number }
+  /**
+   * The chosen mode's caffeine exceeds 200 mg or 3 mg/kg × tolerance (spec 14.3). `strongestAllowed`
+   * is the strongest mode within both caps, or null if none is.
+   */
+  | { kind: 'mode_too_strong'; strongestAllowed: Mode | null }
+  /** A label value needs more powder than the capsule holds (e.g. a caffeine % below the sourced range). */
+  | { kind: 'unfeasible'; reason: 'capsule_overflow' }
   | { kind: 'unfeasible'; reason: 'daily_limit_below_one' }
   | { kind: 'ok'; result: CalculatorResult };

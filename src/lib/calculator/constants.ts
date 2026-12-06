@@ -11,22 +11,23 @@ export const SINGLE_DOSE_CAP_MG = 200;
 export const DAILY_CAP_MG = 400;
 export const MAX_MG_PER_KG = 3;
 
-export const MG_PER_KG: Record<Mode, number> = { light: 1.0, balanced: 1.75, max: MAX_MG_PER_KG };
+/**
+ * Share of the capsule the active mix fills in each mode; beetroot fills the rest (spec 14.2).
+ * The mode no longer sets a caffeine target: weight and tolerance only check the result.
+ */
+export const MODE_ACTIVE_FRACTION: Record<Mode, number> = { max: 1, balanced: 0.8, light: 0.5 };
+
+/** Below this weight the calculator recommends light mode (spec 14.3); it never blocks. */
+export const LIGHT_RECOMMENDED_BELOW_KG = 60;
 
 /** Tolerance only ever lowers the dose. */
 export const TOLERANCE_FACTOR: Record<Tolerance, number> = { low: 0.7, normal: 1.0 };
 
-/** Share of a capsule's volume that home filling realistically reaches. */
-export const FILL_FACTOR = 0.9;
-export const MAX_CAPSULES_PER_SERVING = 3;
 /** A practical ceiling; the caffeine and UL limits can only lower it. */
 export const MAX_SERVINGS_PER_DAY = 3;
 
 export const WEIGHT_KG = { min: 40, max: 150 } as const;
 export const BATCH_SERVINGS = { min: 10, max: 200 } as const;
-
-/** Sources this concentrated must be pre-diluted before mixing (spec 6.2). */
-export const HIGH_POTENCY_MG_PER_G = 500;
 
 /** Absorbs floating-point noise in floor/ceil on exact boundaries. */
 export const EPSILON = 1e-9;

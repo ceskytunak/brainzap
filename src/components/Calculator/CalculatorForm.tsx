@@ -5,8 +5,7 @@ import { LOCALE_TAGS, type Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
 import {
   BATCH_SERVINGS,
-  MG_PER_KG,
-  SINGLE_DOSE_CAP_MG,
+  MODE_ACTIVE_FRACTION,
   WEIGHT_KG,
   type CalculatorInput,
   type CapsuleSizeId,
@@ -58,7 +57,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
   const optional = overridable.filter((i) => i.formChoiceRequired !== true);
 
   const numbers = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
-  const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
+  const modeParams = (m: Mode) => ({ beetrootPercent: numbers.format(Math.round((1 - MODE_ACTIVE_FRACTION[m]) * 100)) });
   const isInvalid = (field: InputField) => errors.some((e) => e.field === field && e.ingredientId === undefined);
   const errorId = (field: InputField) => (isInvalid(field) ? `${idPrefix}-error-${field}` : undefined);
   const isChoiceCode = (e: InputError) =>

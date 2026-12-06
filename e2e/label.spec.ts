@@ -5,6 +5,8 @@ async function fillForLabel(page: Page) {
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
   await page.getByLabel('Hmotnost (kg)').fill('80');
   await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
+  // Spec 12.5: guarana in the base needs a form choice too.
+  await page.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }).check();
 }
 
 test('the label appears live, before submit, with the caffeine statement and the ginseng warnings', async ({ page }) => {

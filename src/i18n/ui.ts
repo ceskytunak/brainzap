@@ -36,12 +36,9 @@ const cs = {
     'Mám vředovou chorobu žaludku nebo dvanáctníku, nebo zvýšenou činnost štítné žlázy',
   'calc.weight': 'Hmotnost (kg)',
   'calc.mode.legend': 'Síla směsi',
-  'calc.mode.light':
-    'Light: nižší dávka kofeinu (asi {mgPerKg} mg/kg)',
-  'calc.mode.balanced':
-    'Balanced: střední dávka kofeinu (asi {mgPerKg} mg/kg)',
-  'calc.mode.max':
-    'Max: nejvyšší dávka, kterou míchačka spočítá ({mgPerKg} mg/kg, nejvýše {capMg} mg). Odpovídá horní hranici, kterou EFSA u zdravých dospělých nepovažuje za rizikovou.',
+  'calc.mode.light': 'Light: {beetrootPercent} % řepy',
+  'calc.mode.balanced': 'Balanced: {beetrootPercent} % řepy',
+  'calc.mode.max': 'Max: plná kapsle, bez řepy',
   'calc.mode.name.light': 'Light',
   'calc.mode.name.balanced': 'Balanced',
   'calc.mode.name.max': 'Max',
@@ -56,11 +53,10 @@ const cs = {
   'calc.capsule.option': 'Velikost {id}',
   'calc.blocked.generic':
     'Zadání se nepodařilo bezpečně ověřit, proto směs nespočítáme. Obnovte prosím stránku a zkuste to znovu.',
-  'calc.unfeasible.too_many_capsules.noModules':
-    'Směs se nevejde do {max} kapslí na dávku. Zkuste nižší režim.',
+  'calc.unfeasible.capsule_overflow':
+    'S údajem z obalu by se směs do jedné kapsle nevešla. Zkuste slabší režim.',
   'calc.warning.lead': 'Upozornění:',
   'calc.unfeasible.title': 'Směs nelze sestavit',
-  'calc.unfeasible.capsule_hint': 'Větší kapsle (00) pojme víc.',
   'calc.result.for': 'Spočítáno pro hmotnost {weight} kg, režim {mode}.',
   'calc.result.mgRange': '{min}–{max} mg',
   'calc.result.batchCapsules': 'celkem {n} kapslí',
@@ -76,9 +72,12 @@ const cs = {
   'calc.invalid.batchServings':
     'Počet dávek musí být celé číslo mezi {min} a {max}.',
   'calc.invalid.other': 'Některá volba není platná. Obnovte prosím stránku.',
-  'calc.unfeasible.too_many_capsules':
-    'Směs se nevejde do {max} kapslí na dávku. Odeberte některý modul.',
-  'calc.unfeasible.daily_limit_below_one': 'Zvolené moduly překračují bezpečný denní limit. Odeberte některý modul.',
+  'calc.modeTooStrong.title': 'Zvolený režim je pro vás příliš silný',
+  'calc.modeTooStrong.suggest':
+    'Kofein v jedné kapsli by překročil bezpečný limit pro vaši hmotnost a snášenlivost. Nejsilnější vhodný režim je {mode}.',
+  'calc.modeTooStrong.none':
+    'Kofein v jedné kapsli by překročil bezpečný limit pro vaši hmotnost a snášenlivost i v nejslabším režimu. Směs proto nespočítáme.',
+  'calc.unfeasible.daily_limit_below_one': 'Některá složka by už v jedné dávce překročila bezpečný denní limit. Směs proto nespočítáme.',
 
   'calc.result.title': 'Vaše směs',
   'calc.result.caffeine': 'Kofein na dávku',
@@ -93,8 +92,7 @@ const cs = {
   'calc.result.amount': 'Množství',
   'calc.warning.max_mode':
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
-  'calc.warning.geometric_dilution':
-    'Čistý kofein nejdřív důkladně promíchejte se zhruba stejným množstvím plnidla, pak přidávejte zbytek směsi postupně po menších dávkách a pokaždé promíchejte (postupné ředění). Jinak může část kapslí obsahovat násobek dávky kofeinu.',
+  'calc.warning.light_recommended': 'Při hmotnosti pod 60 kg doporučujeme režim Light.',
   'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
   'calc.formChoice.legend': '{name}: jakou formu máte?',
   'calc.formChoice.ratio.powder': 'Mletý sušený kořen – na obalu není slovo „extrakt“ ani poměr (např. 4:1)',

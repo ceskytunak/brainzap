@@ -10,9 +10,9 @@ export interface LabelRow {
   name: string;
   /** Mass in one serving: the result's `perServing` mg. */
   mg: number;
-  /** Fixed actives only: the dose in dried-material equivalents. */
+  /** Recipe ingredients with an extract ratio only: the dose in dried-material equivalents. */
   rootEquivalentMg?: number;
-  /** Fixed actives only: n of an n:1 extract; 1 is the plain dried material. */
+  /** Recipe ingredients with an extract ratio only: n of an n:1 extract; 1 is the plain dried material. */
   extractRatio?: number;
   text: string;
 }
@@ -97,7 +97,7 @@ export function buildLabel(
     .sort((a, b) => b.mg - a.mg)
     .map(({ ingredientId, mg: amount }) => {
       const name = nameOf(ingredientId);
-      const fixed = result.fixedActives.find((f) => f.ingredientId === ingredientId);
+      const fixed = result.recipeActives.find((f) => f.ingredientId === ingredientId);
       if (fixed === undefined) {
         return { ingredientId, name, mg: amount, text: t(locale, 'label.perServing.row', { name: inline(name), mg: mg.format(amount) }) };
       }

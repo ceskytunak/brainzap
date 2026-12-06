@@ -15,7 +15,24 @@ afterEach(() => {
 const PLACEHOLDER = 'Vyplňte formulář a štítek se objeví zde.';
 const PRINT = 'Vytisknout štítek';
 
-async function open(data: Dataset = fixtureDataset) {
+/*
+ * Task 4 rewrites these tests for v3. Until then the default base is one without a form choice:
+ * anhydrous 100, matcha 300, guarana 200 mg (s = 1). Balanced at 80 kg: 80 mg anhydrous × 1.015
+ * + 240 mg matcha × 0.0518 + 160 mg guarana × 0.06 = 103.23 mg caffeine.
+ */
+const labelDataset: Dataset = structuredClone(fixtureDataset);
+labelDataset.bases.unshift({
+  ...structuredClone(fixtureDataset.bases[1]!),
+  id: 'plain',
+  name: { cs: 'Bez ženšenu' },
+  recipe: [
+    { ingredient: 'caffeine_anhydrous', mg: 100 },
+    { ingredient: 'matcha', mg: 300 },
+    { ingredient: 'guarana', mg: 200 },
+  ],
+});
+
+async function open(data: Dataset = labelDataset) {
   render(<Calculator dataset={data} locale="cs" />);
   await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
 }
@@ -34,7 +51,7 @@ describe('live label panel (spec 13.1)', () => {
   });
 
   test('has a heading and no live region', async () => {
-    const { container } = render(<Calculator dataset={fixtureDataset} locale="cs" />);
+    const { container } = render(<Calculator dataset={labelDataset} locale="cs" />);
     await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
     expect(within(panel()).getByRole('heading', { name: 'Štítek směsi' })).toBeTruthy();
     await userEvent.type(weight(), '80');
@@ -48,15 +65,17 @@ describe('live label panel (spec 13.1)', () => {
     await userEvent.type(weight(), '0');
     expect(within(panel()).queryByText(PLACEHOLDER)).toBeNull();
     expect(within(panel()).getByText('Domácí kofeinová směs – není určeno k prodeji ani předání')).toBeTruthy();
-    expect(labelCaffeine()).toBe('140');
+    expect(labelCaffeine()).toBe('103,2');
     expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
   });
 
-  test('with the published data the label waits for the ginseng choice', async () => {
+  test('with the published data the label waits for the ginseng and guarana choices', async () => {
     await open(publishedDataset);
     await userEvent.type(weight(), '80');
     expect(within(panel()).getByText(PLACEHOLDER)).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /^Mletý sušený kořen/ }));
+    expect(within(panel()).getByText(PLACEHOLDER)).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }));
     expect(within(panel()).getByText('obsahuje kofein – není vhodné pro děti a těhotné ženy')).toBeTruthy();
     expect(within(panel()).getByText('Neužívejte déle než 3 měsíce v kuse.')).toBeTruthy();
     expect(within(panel()).getByText('Vyrobeno dne: ________')).toBeTruthy();
@@ -66,7 +85,7 @@ describe('live label panel (spec 13.1)', () => {
   test('the label disappears when the weight becomes invalid', async () => {
     await open();
     await userEvent.type(weight(), '80');
-    expect(labelCaffeine()).toBe('140');
+    expect(labelCaffeine()).toBe('103,2');
     await userEvent.type(weight(), 'k');
     expect(labelCaffeine()).toBeUndefined();
     expect(within(panel()).getByText(PLACEHOLDER)).toBeTruthy();
@@ -76,7 +95,7 @@ describe('live label panel (spec 13.1)', () => {
   test('the label disappears when a screening flag is ticked', async () => {
     await open();
     await userEvent.type(weight(), '80');
-    expect(labelCaffeine()).toBe('140');
+    expect(labelCaffeine()).toBe('103,2');
     await userEvent.click(screen.getByLabelText('Je mi méně než 18 let'));
     expect(labelCaffeine()).toBeUndefined();
     expect(within(panel()).getByText(PLACEHOLDER)).toBeTruthy();
@@ -88,7 +107,7 @@ describe('live label panel (spec 13.1)', () => {
     await userEvent.type(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/), '9');
     expect(labelCaffeine()).toBeUndefined();
     await userEvent.type(screen.getByLabelText(/Kofein bezvodý: obsah kofeinu v %/), '5');
-    expect(labelCaffeine()).toBe('140');
+    expect(labelCaffeine()).toBe('103,2');
   });
 
   test.each([
