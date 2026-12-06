@@ -105,7 +105,7 @@ const cs = {
   'calc.override.intro':
     'Pokud máte surovinu s jiným obsahem, než je běžný, opište údaj z obalu. Prázdné pole znamená výchozí hodnotu.',
   'calc.override.caffeine': '{name}: obsah kofeinu v % (výchozí {min}–{max} %, povoleno {allowedMin}–{allowedMax} %)',
-  'calc.override.ratio': '{name}: poměr extraktu, např. 4 pro 4:1 (výchozí 1 = sušený kořen, povoleno {allowedMin}–{allowedMax})',
+  'calc.override.ratio': '{name}: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno {allowedMin}–{allowedMax})',
   'calc.invalid.overrides': 'Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.',
   'calc.invalid.form_choice_missing': 'Vyberte, jakou formu {name} máte.',
   'calc.invalid.conflicting_choice': '{name}: zvolte buď prášek, nebo extrakt, ne obojí.',

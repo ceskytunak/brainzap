@@ -15,6 +15,15 @@ bindingUls.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.ulMgPer
 bindingUls.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!.ulMgPerDay = 2.8; // 2.8 / 1.4 → 2
 describeSafetyProperties('fixture with binding ULs', bindingUls);
 
+/** Guarana in the `easy` base needs a form choice too (spec 12.5), so the property covers a caffeine source (review F4). */
+const guaranaChoice = structuredClone(fixtureDataset);
+guaranaChoice.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = true;
+describeSafetyProperties('fixture with a form choice for guarana', guaranaChoice);
+
+test('the guarana variant has a base that contains guarana', () => {
+  expect(guaranaChoice.bases.some((b) => b.caffeineShare.some((e) => e.ingredient === 'guarana'))).toBe(true);
+});
+
 describe('the fixture exercises the interesting paths', () => {
   // Guards against a fixture so small that the properties above pass vacuously.
   test('it can produce both ok and too_many_capsules outcomes', () => {

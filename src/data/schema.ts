@@ -180,6 +180,7 @@ export const datasetSchema = z
 
     const roleOf = new Map<string, Ingredient['role']>();
     for (const i of data.ingredients) if (!roleOf.has(i.id)) roleOf.set(i.id, i.role);
+    const needsFormChoice = new Set(data.ingredients.filter((i) => i.formChoiceRequired === true).map((i) => i.id));
     const expectUnique = (ids: string[], basePath: (string | number)[]) => {
       const seen = new Set<string>();
       ids.forEach((id, index) => {
@@ -209,7 +210,13 @@ export const datasetSchema = z
         ctx.addIssue({ code: 'custom', path: ['bases', b, 'caffeineShare'], message: `shares sum to ${sum}, expected 1` });
       }
       const fixed = base.fixedActives ?? [];
-      fixed.forEach((entry, f) => expectRole(entry.ingredient, 'module_active', ['bases', b, 'fixedActives', f, 'ingredient']));
+      fixed.forEach((entry, f) => {
+        expectRole(entry.ingredient, 'module_active', ['bases', b, 'fixedActives', f, 'ingredient']);
+        // An extract ratio multiplies the dose a user can put in; the daily limit must then exist.
+        if (needsFormChoice.has(entry.ingredient) && entry.ulMgPerDay === undefined) {
+          ctx.addIssue({ code: 'custom', path: ['bases', b, 'fixedActives', f, 'ulMgPerDay'], message: 'fixed active needs ulMgPerDay' });
+        }
+      });
       expectUnique(fixed.map((entry) => entry.ingredient), ['bases', b, 'fixedActives']);
     });
 

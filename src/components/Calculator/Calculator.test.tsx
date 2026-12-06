@@ -495,3 +495,11 @@ describe('batch amounts below 1 g (review F1)', () => {
     expect(row('Kofein bezvodý').lastElementChild?.textContent).toBe('7,44 g');
   });
 });
+
+test('the ratio label shows no default, since it appears only for the extract (review F8)', async () => {
+  await acknowledge();
+  await userEvent.selectOptions(screen.getByLabelText('Základ'), 'Se ženšenem');
+  await userEvent.click(screen.getByRole('radio', { name: 'Extrakt – zadám poměr z obalu' }));
+  const label = screen.getByLabelText(/Ženšen: poměr extraktu/).closest('label')!;
+  expect(label.textContent).toBe('Ženšen: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno 1–7)');
+});

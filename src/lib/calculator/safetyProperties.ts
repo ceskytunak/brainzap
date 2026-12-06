@@ -216,15 +216,21 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         }
       }));
 
-    test('removing the form choice of any formChoiceRequired ingredient is invalid with form_choice_missing', () =>
+    test('removing the form choice of any formChoiceRequired ingredient is invalid with form_choice_missing', () => {
+      const requiredIn = (baseId: string) => {
+        const base = data.bases.find((b) => b.id === baseId)!;
+        return [...base.caffeineShare, ...(base.fixedActives ?? [])]
+          .map((e) => e.ingredient)
+          .filter((id) => data.ingredients.find((i) => i.id === id)?.formChoiceRequired === true);
+      };
+      /** Non-vacuous runs per ingredient: every formChoiceRequired ingredient of some base must be exercised (review F4). */
+      const runs = new Map<string, number>();
       fc.assert(
         fc.property(validInput, fc.nat(), (input, pick) => {
-          const base = data.bases.find((b) => b.id === input.baseId)!;
-          const required = [...base.caffeineShare, ...(base.fixedActives ?? [])]
-            .map((e) => e.ingredient)
-            .filter((id) => data.ingredients.find((i) => i.id === id)?.formChoiceRequired === true);
+          const required = requiredIn(input.baseId);
           if (required.length === 0) return;
           const id = required[pick % required.length]!;
+          runs.set(id, (runs.get(id) ?? 0) + 1);
           const outcome = calculate(
             {
               ...input,
@@ -237,7 +243,9 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
           if (outcome.kind === 'invalid') expect(outcome.errors).toContainEqual({ field: 'overrides', code: 'form_choice_missing', ingredientId: id });
         }),
         { numRuns },
-      ));
+      );
+      for (const id of new Set(data.bases.flatMap((b) => requiredIn(b.id)))) expect(runs.get(id) ?? 0, id).toBeGreaterThan(0);
+    });
 
     test('any screening flag always blocks', () =>
       fc.assert(

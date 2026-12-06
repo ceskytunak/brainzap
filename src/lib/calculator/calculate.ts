@@ -122,6 +122,7 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
 
   // 6. Capsules, then filler so every capsule is equally full.
   let activeVolumeMl = 0;
+  // An extract's bulk density is assumed equal to the root powder's; this affects capsule fit only, not the dose.
   for (const [id, mg] of perServingMg) activeVolumeMl += mg / 1000 / ingredient(id).bulkDensityGPerMl;
 
   const capacityMl = capsule.volumeMl * FILL_FACTOR;

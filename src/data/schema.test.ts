@@ -272,6 +272,14 @@ describe('spec 12.5: form choice and fixed actives', () => {
     ing(guarana, 'guarana').formChoiceRequired = true;
     expect(() => parseDataset(guarana)).not.toThrow();
   });
+  test('a fixed active that needs a form choice must declare ulMgPerDay (review F5)', () => {
+    const data = raw();
+    delete data.bases.find((b: any) => b.id === 'with_ginseng').fixedActives[0].ulMgPerDay;
+    expect(() => parseDataset(data)).toThrow(/fixed active needs ulMgPerDay/);
+    // Without formChoiceRequired the UL stays optional.
+    delete ing(data, 'panax_ginseng').formChoiceRequired;
+    expect(() => parseDataset(data)).not.toThrow();
+  });
   test('the fixture ginseng requires a form choice, with the owner-approved ratio 1–7:1', () => {
     expect(ing(raw(), 'panax_ginseng')).toMatchObject({ formChoiceRequired: true, extractRatioOverride: { min: 1, max: 7 } });
   });
