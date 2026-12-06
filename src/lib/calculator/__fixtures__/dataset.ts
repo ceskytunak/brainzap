@@ -3,7 +3,7 @@ import type { Dataset, Source } from '../../../data/schema';
 /**
  * Test-only dataset. The default base `easy` is the spec 14 recipe with the spec 14.4 content
  * ranges and ULs, so calculate.test.ts can pin the spec 14.4 table. Everything else (the second
- * base, the 0 capsule, the modules) is deliberately NOT the published data: those tests must not
+ * base, the modules) is deliberately NOT the published data: those tests must not
  * change when the real data is re-researched.
  */
 const fixtureSource: Source = {
@@ -59,7 +59,6 @@ export const fixtureDataset: Dataset = {
     { id: 'bacopa', name: { cs: 'Bakopa' }, ingredients: [{ ingredient: 'bacopa', mgPerServing: 500 }], contraindications: ['medication'], ...approved() },
   ],
   capsules: [
-    { id: '0', volumeMl: 0.68, fillMg: 450, ...approved() },
     { id: '00', volumeMl: 0.91, fillMg: 600, ...approved() },
   ],
   warnings: [

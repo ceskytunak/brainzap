@@ -51,7 +51,7 @@ button { font: inherit; padding: 0.6rem 1.2rem; border: 0; border-radius: 0.5rem
   main:has(.calc) { max-width: 72rem; }
   .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); column-gap: 2rem; align-items: start; }
   .calc > .calc-form { grid-column: 1; grid-row: 1; }
-  .calc > .calc-result { grid-column: 1; grid-row: 2; }
+  .calc > .calc-outcome { grid-column: 1; grid-row: 2; }
   /* Only the label scrolls; the heading and the print button always stay in view (review I1). */
   .calc > .calc-label-panel { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); display: flex; flex-direction: column; margin: 0; }
   .calc > .calc-label-panel > h2, .calc > .calc-label-panel > .calc-label-print, .calc > .calc-label-panel > .calc-label-placeholder { flex: none; }
@@ -67,7 +67,7 @@ button { font: inherit; padding: 0.6rem 1.2rem; border: 0; border-radius: 0.5rem
   body { display: block; min-height: 0; }
   main { max-width: none; margin: 0; padding: 0; }
   .skip-link, .draft-banner, .site-header, .site-footer, main > h1,
-  .calc-form, .calc-result, .calc-label-panel > h2, .calc-label-placeholder, .calc-label-print { display: none !important; }
+  .calc-form, .calc-outcome, .calc-label-panel > h2, .calc-label-placeholder, .calc-label-print { display: none !important; }
   .calc { display: block; }
   .calc-label-panel { display: block; position: static; max-height: none; overflow: visible; margin: 0; }
   .calc-label { overflow: visible; font-size: 7pt; line-height: 1.2; padding: 1.5mm 2mm; border-width: 1pt; border-radius: 0; break-inside: avoid; }

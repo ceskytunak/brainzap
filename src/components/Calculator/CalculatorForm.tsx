@@ -8,7 +8,6 @@ import {
   MODE_ACTIVE_FRACTION,
   WEIGHT_KG,
   type CalculatorInput,
-  type CapsuleSizeId,
   type InputError,
   type InputField,
   type Mode,
@@ -36,6 +35,8 @@ interface Props {
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
+/** Spec 14.1: one serving is one size 00 capsule, so the form has no capsule select. */
+const CAPSULE_SIZE = '00';
 
 export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onInput, errors, idPrefix }: Props) {
   const [screening, setScreening] = useState<ScreeningFlag[]>([]);
@@ -43,10 +44,6 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
   const [mode, setMode] = useState<Mode>('balanced');
   const [tolerance, setTolerance] = useState<Tolerance>('normal');
   const [baseId, setBaseId] = useState(dataset.bases[0]?.id ?? '');
-  // Spec 14.1: one serving is one size 00 capsule; the select appears only if the data offers more sizes.
-  const [capsuleSize, setCapsuleSize] = useState<CapsuleSizeId>(
-    () => (dataset.capsules.find((c) => c.id === '00') ?? dataset.capsules[0])?.id ?? '00',
-  );
   const [batchServings, setBatchServings] = useState('60');
   /** Label values keyed by ingredient id, as typed. Keyed to the base's ingredients, so a base change clears them. */
   const [labelValues, setLabelValues] = useState<Record<string, string>>({});
@@ -88,10 +85,10 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
   const input = useMemo(
     () =>
       toCalculatorInput(
-        { screening, weightKg, mode, tolerance, baseId, capsuleSize, batchServings, labelValues, formChoices },
+        { screening, weightKg, mode, tolerance, baseId, capsuleSize: CAPSULE_SIZE, batchServings, labelValues, formChoices },
         dataset,
       ),
-    [dataset, screening, weightKg, mode, tolerance, baseId, capsuleSize, batchServings, labelValues, formChoices],
+    [dataset, screening, weightKg, mode, tolerance, baseId, batchServings, labelValues, formChoices],
   );
 
   // Report the input on every change. Effects of a discrete event (a keystroke, a click) are flushed
@@ -241,16 +238,6 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onIn
       )}
 
       {/* Modules are not offered in v3 (spec 14.5), so the form has no module section. */}
-      {dataset.capsules.length > 1 && (
-        <label>
-          {t(locale, 'calc.capsule')}
-          <select value={capsuleSize} onChange={(e) => setCapsuleSize(e.target.value as CapsuleSizeId)}>
-            {dataset.capsules.map((c) => (
-              <option key={c.id} value={c.id}>{t(locale, 'calc.capsule.option', { id: c.id })}</option>
-            ))}
-          </select>
-        </label>
-      )}
 
       <label>
         {t(locale, 'calc.batch')}

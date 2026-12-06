@@ -72,6 +72,10 @@ Směs obsahuje ženšen. Pro něj platí ještě dvě upozornění:
 - **Máte-li cukrovku, poraďte se před užíváním s lékařem.** Ženšen může mírně snížit hladinu cukru
   v krvi. (Náš překlad upozornění z monografie Světové zdravotnické organizace WHO, č. 8.)
 
+Pro doplňky stravy uváděné na trh v Česku stanoví vyhláška č. 58/2018 Sb. v příloze č. 1 u ženšenu
+(Panax ginseng, sušený kořen) „Nejvyšší přípustné množství v denní dávce“ 2000 mg (č. 3). Míchačka
+tento limit dodrží: tři kapsle síly Max obsahují asi 426 mg sušeného kořene.
+
 ## Čistý kofein v prášku
 
 Jedna čajová lžička čistého kofeinu obsahuje kolem 3 200 mg, což je osminásobek celého denního
@@ -91,7 +95,9 @@ Při podezření na předávkování poradí nonstop **Toxikologické informačn
 ## Domácí příprava a předpisy
 
 Zjednodušeně řečeno (nejde o citaci): pravidla pro doplňky stravy se na směs, kterou si připravíte
-doma jen pro sebe, nevztahují. Nařízení (ES) č. 178/2002 v čl. 1 odst. 3 doslova uvádí: „Nevztahuje se
+doma jen pro sebe, nevztahují. Směrnice 2002/46/ES v čl. 1 odst. 1 doslova uvádí: „Tato směrnice
+se vztahuje na doplňky stravy uváděné na trh a nabízené jako potraviny.“ (č. 4) Nařízení (ES)
+č. 178/2002 v čl. 1 odst. 3 doslova uvádí: „Nevztahuje se
 na prvovýrobu určenou pro osobní potřebu ani na domácí přípravu potravin, manipulaci s nimi nebo
 jejich skladování za účelem osobní domácí spotřeby.“ (č. 9) Stejně to popisuje i
 Státní zemědělská a potravinářská inspekce (SZPI) ve vodítku z roku 2017 (č. 7).
@@ -116,10 +122,10 @@ nebo lékárníkem. Směs si připravujete a užíváte na vlastní odpovědnost
 2. Nařízení Evropského parlamentu a Rady (EU) č. 1169/2011 o poskytování informací o potravinách
    spotřebitelům, příloha III, bod 4.2. Konsolidované znění ze dne 1. 4. 2025.
    [EUR-Lex](https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02011R1169-20250401)
-3. Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, § 3 a příloha č. 1.
+3. Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, příloha č. 1.
    [e-Sbírka](https://e-sbirka.gov.cz/sb/2018/58)
 4. Směrnice Evropského parlamentu a Rady 2002/46/ES o sbližování právních předpisů členských států
-   týkajících se doplňků stravy, čl. 6. Konsolidované znění ze dne 26. 11. 2025.
+   týkajících se doplňků stravy, čl. 1 odst. 1. Konsolidované znění ze dne 26. 11. 2025.
    [EUR-Lex](https://eur-lex.europa.eu/legal-content/CS/TXT/HTML/?uri=CELEX:02002L0046-20251126)
 5. EMA, Výbor pro rostlinné léčivé přípravky (HMPC): European Union herbal monograph on *Panax
    ginseng* C.A.Mey., radix. EMA/HMPC/27744/2023, revize 1, 29. 5. 2024. Anglicky.

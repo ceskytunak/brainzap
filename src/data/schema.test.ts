@@ -53,7 +53,7 @@ describe('parseDataset', () => {
   test('rejects duplicate ids', () => {
     const data = clone();
     data.capsules.push(structuredClone(data.capsules[0]!));
-    expect(() => parseDataset(data)).toThrow(/duplicate id "0"/);
+    expect(() => parseDataset(data)).toThrow(/duplicate id "00"/);
   });
 });
 
@@ -92,7 +92,13 @@ describe('parseDataset strictness and gaps', () => {
   test('gives a clear message for an unquoted capsule id', () => {
     const data = clone();
     (data.capsules[0] as unknown as Record<string, unknown>).id = 0;
-    expect(() => parseDataset(data)).toThrow(/capsule id must be the string "0" or "00" \(quote it in YAML\)/);
+    expect(() => parseDataset(data)).toThrow(/capsule id must be the string "00" \(quote it in YAML\)/);
+  });
+
+  test('rejects the size 0 capsule: v3 offers only 00 (spec 14.1)', () => {
+    const data = clone();
+    data.capsules[0]!.id = '0' as never;
+    expect(() => parseDataset(data)).toThrow(/capsule id must be the string "00"/);
   });
 
   test('rejects an ingredient listed twice in a base', () => {
@@ -174,8 +180,8 @@ describe('parseDataset strictness and gaps', () => {
 
   test('a capsule needs a positive fillMg (spec 14.1)', () => {
     const data = clone() as any;
-    delete data.capsules[1].fillMg;
-    expect(() => parseDataset(data)).toThrow(/capsules\[1\]\.fillMg/);
+    delete data.capsules[0].fillMg;
+    expect(() => parseDataset(data)).toThrow(/capsules\[0\]\.fillMg/);
   });
 
   test('bulk density is optional and informational (spec 14.1)', () => {
@@ -216,7 +222,7 @@ describe('parseDataset strictness and gaps', () => {
       'ingredient:caffeine_anhydrous',
       'base:easy',
       'module:theanine',
-      'capsule:0',
+      'capsule:00',
       'warning:caffeine_statement',
     ]);
   });

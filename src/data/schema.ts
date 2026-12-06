@@ -161,7 +161,8 @@ export type Module = z.infer<typeof moduleSchema>;
 
 export const capsuleSchema = z
   .strictObject({
-    id: z.enum(['0', '00'], { error: 'capsule id must be the string "0" or "00" (quote it in YAML)' }),
+    // Spec 14.1: one serving is one size 00 capsule; size 0 is not offered.
+    id: z.enum(['00'], { error: 'capsule id must be the string "00" (quote it in YAML)' }),
     /** Informational: the capsule's volume from the manufacturer's chart. */
     volumeMl: z.number().positive(),
     /** Powder mass one hand-filled capsule holds; the serving is exactly this much (spec 14.1). */

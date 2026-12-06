@@ -103,10 +103,12 @@ describe('calculate: batch', () => {
     expect(mgOf(r, 'beetroot')).toBe(0);
     expect(gramsOf(r, 'beetroot')).toBe(0);
   });
-  test('a capsule with a smaller fillMg scales every mass (0: 450 mg)', () => {
-    const r = ok({ capsuleSize: '0' });
-    expect(mgOf(r, 'matcha')).toBeCloseTo(208.2019 * 0.75, 3);
-    expect(totalMg(r)).toBeCloseTo(450, 9);
+  test('the 0 capsule is gone (spec 14.1): only 00 is offered', () => {
+    expect(fixtureDataset.capsules.map((c) => c.id)).toEqual(['00']);
+    expect(calculate({ ...baseInput, capsuleSize: '0' } as unknown as CalculatorInput, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'capsuleSize', code: 'unknown_id' }],
+    });
   });
 });
 

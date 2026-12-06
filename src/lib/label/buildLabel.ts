@@ -26,7 +26,7 @@ export interface LabelModel {
   caffeineStatement: {
     /** The `caffeine` warnings: the verbatim 1169/2011 Annex III 4.2 statement. */
     text: string;
-    /** „(kofein … mg v 1 dávce = … kapsle)“ */
+    /** „(kofein nejvýše … mg v 1 dávce = … kapsle)“ */
     servingText: string;
     /** The result's per-serving caffeine maximum. */
     caffeineMgPerServing: number;
@@ -72,13 +72,22 @@ function appliesTo(warning: LabelWarning, ingredientIds: Set<string>, moduleIds:
 /**
  * „Upraveno: X % účinné směsi místo Y % (důvod: …).“ for a reduced result (spec 14.3), or null when
  * nothing was reduced. X and Y are percentages with one decimal. Shared by the result and the label.
+ *
+ * X is floored, never rounded up, so a fraction just below the mode never reads as the mode itself
+ * („80,0 % místo 80,0 %“, review M1). If the floor still reaches Y, X reads „těsně pod Y“.
  */
 export function reductionText(result: CalculatorResult, locale: Locale = DEFAULT_LOCALE): string | null {
   if (result.reductionReasons.length === 0) return null;
   const percent = new Intl.NumberFormat(LOCALE_TAGS[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const actualTenths = Math.floor(result.activeFraction * 1000);
+  const requestedTenths = Math.round(result.requestedFraction * 1000);
+  const requested = percent.format(requestedTenths / 10);
   return t(locale, 'calc.warning.fraction_reduced', {
-    actual: percent.format(result.activeFraction * 100),
-    requested: percent.format(result.requestedFraction * 100),
+    actual:
+      actualTenths < requestedTenths
+        ? percent.format(actualTenths / 10)
+        : t(locale, 'calc.reduction.justBelow', { percent: requested }),
+    requested,
     reasons: result.reductionReasons
       .map((reason) => t(locale, `calc.reduction.reason.${reason}`))
       .join(t(locale, 'calc.reduction.reasonSeparator')),

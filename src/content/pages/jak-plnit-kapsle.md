@@ -47,10 +47,12 @@ z tabulky výše.
    (počet dávek v šarži). Míchačka spočítá navážku každé suroviny pro celou šarži.
 2. **Zvolte rozumnou velikost šarže.** Nejmenší položky receptu, vitamin B6 a nikotinamid, mají
    v jedné kapsli jen pár miligramů. Váhy s krokem 0,01 g je změří s chybou až 5 mg, a čím menší
-   šarži mícháte, tím víc taková chyba znamená. Raději proto míchejte větší šarži, třeba výchozích
-   60 kapslí, než deset.
+   šarži mícháte, tím víc taková chyba znamená. Míchejte proto šarži aspoň 30 kapslí, nejlépe
+   výchozích 60. Teprve pak se dají vitamin B6 i nikotinamid navážit s rozumnou přesností.
 3. **Navažte všechny suroviny** zvlášť a odškrtávejte si je. Množství pod 1 g ukazuje míchačka
-   v miligramech: na vahách s krokem 0,01 g odpovídá každý krok 10 mg.
+   v miligramech: na vahách s krokem 0,01 g odpovídá každý krok 10 mg. Když vaše váha nějaké
+   množství přesně nenaváží, zaokrouhlete ho vždy dolů, nikdy nahoru. Například 302 mg navažte
+   jako 0,30 g, ne 0,31 g.
 4. **Postupně řeďte čistý kofein.** Odvážený kofein smíchejte se zhruba stejným objemem ostatních
    surovin a důkladně promíchejte. Pak přidejte tolik dalších surovin, kolik je už promíchané směsi,
    a znovu promíchejte. Objem se tak pokaždé zdvojnásobí. Opakujte, dokud není přimíchaná celá

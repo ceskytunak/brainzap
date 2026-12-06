@@ -272,8 +272,8 @@ describe('CalculatorOutcomeView', () => {
 describe('an automatically reduced result (spec 14.3)', () => {
   /*
    * uiDataset `easy` (s = 1): C1 = 101.5 + 15.54 + 12 = 129.04 mg at f = 1.
-   * Max at 40 kg low: cap 84 mg → f = 84 / 129.04 = 0.65096 → 65,1 %; light (0.5) is the strongest mode below.
-   * Anhydrous at 95 % in max at 80 kg: M1 = 500 + 106.842 = 606.842 mg → f = 600 / 606.842 = 0.98873 → 98,9 %.
+   * Max at 40 kg low: cap 84 mg → f = 84 / 129.04 = 0.65096 → 65,0 %; light (0.5) is the strongest mode below.
+   * Anhydrous at 95 % in max at 80 kg: M1 = 500 + 106.842 = 606.842 mg → f = 600 / 606.842 = 0.98873 → 98,8 %.
    */
   const viewFor = (input: CalculatorInput) =>
     render(<CalculatorOutcomeView outcome={calculate(input, uiDataset)} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />);
@@ -283,7 +283,7 @@ describe('an automatically reduced result (spec 14.3)', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vaše směs');
     expect(
       screen.getByText(
-        'Upraveno: 65,1 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti). Doporučujeme režim Light.',
+        'Upraveno: 65,0 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku). Doporučujeme režim Light.',
       ),
     ).toBeTruthy();
     // The under-60 kg recommendation stays.
@@ -292,7 +292,7 @@ describe('an automatically reduced result (spec 14.3)', () => {
   test('a capsule-fill reduction names the capsule volume and suggests balanced', () => {
     viewFor({ ...baseInput, mode: 'max', overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
     expect(
-      screen.getByText('Upraveno: 98,9 % účinné směsi místo 100,0 % (důvod: objem kapsle). Doporučujeme režim Balanced.'),
+      screen.getByText('Upraveno: 98,8 % účinné směsi místo 100,0 % (důvod: objem kapsle). Doporučujeme režim Balanced.'),
     ).toBeTruthy();
   });
   test('without a weaker mode only the reduction is stated', () => {
@@ -305,7 +305,7 @@ describe('an automatically reduced result (spec 14.3)', () => {
     };
     render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={{ ...baseInput, mode: 'light' }} idPrefix="t" />);
     expect(
-      screen.getByText('Upraveno: 43,2 % účinné směsi místo 50,0 % (důvod: limit kofeinu podle hmotnosti a objem kapsle).'),
+      screen.getByText('Upraveno: 43,2 % účinné směsi místo 50,0 % (důvod: limit kofeinu na dávku a objem kapsle).'),
     ).toBeTruthy();
     expect(screen.queryByText(/Doporučujeme režim/)).toBeNull();
   });
@@ -320,10 +320,10 @@ describe('an automatically reduced result (spec 14.3)', () => {
     await fillWeightAndSubmit('40');
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
     const result = screen.getByRole('region', { name: 'Vaše směs' });
-    expect(within(result).getByText(/^Upraveno: 65,1 % účinné směsi místo 100,0 %.*Doporučujeme režim Light\.$/)).toBeTruthy();
+    expect(within(result).getByText(/^Upraveno: 65,0 % účinné směsi místo 100,0 %.*Doporučujeme režim Light\.$/)).toBeTruthy();
     // The label states the same reduction, without the suggestion.
     const panel = screen.getByRole('region', { name: 'Štítek směsi' });
-    expect(within(panel).getByText('Upraveno: 65,1 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti).')).toBeTruthy();
+    expect(within(panel).getByText('Upraveno: 65,0 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku).')).toBeTruthy();
     expect(screen.queryByText(/příliš silný/)).toBeNull();
   });
 });
@@ -715,9 +715,21 @@ describe('v3 form: one capsule, no modules (spec 14.1, 14.5)', () => {
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
   });
 
-  test('with more than one capsule the select is offered', async () => {
+  test('the form never offers a capsule-size select and computes with the 00 capsule (review M6)', async () => {
     await acknowledge();
-    expect(screen.getByLabelText('Velikost kapsle')).toBeTruthy();
+    expect(screen.queryByLabelText('Velikost kapsle')).toBeNull();
+    await fillWeightAndSubmit('80');
+    // Balanced fills 80 % of the 600 mg 00 capsule; beetroot takes the remaining 120 mg.
+    expect(screen.getByText('Hmotnost náplně jedné kapsle: 600 mg')).toBeTruthy();
+  });
+
+  test('the outcome wrapper and the ok section have distinct classes (review M7)', async () => {
+    await acknowledge();
+    await fillWeightAndSubmit('80');
+    const section = screen.getByRole('region', { name: 'Vaše směs' });
+    expect(document.querySelectorAll('.calc-result')).toHaveLength(1);
+    expect(section.classList.contains('calc-result')).toBe(true);
+    expect(section.parentElement!.classList.contains('calc-outcome')).toBe(true);
   });
 
   test('no module section, even when the data lists modules', async () => {

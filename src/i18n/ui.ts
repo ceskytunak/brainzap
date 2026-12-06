@@ -48,10 +48,8 @@ const cs = {
   'calc.tolerance.normal': 'Běžně (piju kávu bez potíží)',
   'calc.tolerance.low': 'Citlivě (po kávě se mi buší srdce nebo špatně spím)',
   'calc.base': 'Základ',
-  'calc.capsule': 'Velikost kapsle',
   'calc.batch': 'Počet dávek v šarži',
   'calc.weight.hint': 'Mezi {min} a {max} kg, desetinná čárka je v pořádku.',
-  'calc.capsule.option': 'Velikost {id}',
   'calc.blocked.generic':
     'Zadání se nepodařilo bezpečně ověřit, proto směs nespočítáme. Obnovte prosím stránku a zkuste to znovu.',
   'calc.warning.lead': 'Upozornění:',
@@ -87,9 +85,10 @@ const cs = {
   'calc.warning.max_mode':
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
   'calc.warning.fraction_reduced': 'Upraveno: {actual} % účinné směsi místo {requested} % (důvod: {reasons}).',
-  'calc.reduction.reason.caffeine_cap': 'limit kofeinu podle hmotnosti',
+  'calc.reduction.reason.caffeine_cap': 'limit kofeinu na dávku',
   'calc.reduction.reason.capsule_fill': 'objem kapsle',
   'calc.reduction.reasonSeparator': ' a ',
+  'calc.reduction.justBelow': 'těsně pod {percent}',
   'calc.reduction.suggest': 'Doporučujeme režim {mode}.',
   'calc.warning.light_recommended': 'Při hmotnosti pod 60 kg doporučujeme režim Light.',
   'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
@@ -121,12 +120,12 @@ const cs = {
   'calc.result.fixedActive': '{name}: {mg} mg na dávku, odpovídá {rootMg} mg sušeného kořene.',
 
   'label.header': 'Domácí kofeinová směs – není určeno k prodeji ani předání',
-  'label.caffeine.serving': '(kofein {mg} mg v 1 dávce = {capsules} {capsuleUnit})',
+  'label.caffeine.serving': '(kofein nejvýše {mg} mg v 1 dávce = {capsules} {capsuleUnit})',
   'label.composition': 'Složení: {list}',
   'label.composition.capsuleShell': 'tobolka',
   'label.perServing.row': '{name} – {mg} mg',
   'label.perServing.extract': '{name}, extrakt {ratio}:1 – {mg} mg, odpovídá {rootMg} mg sušeného kořene',
-  'label.perServing.caffeine': 'kofein celkem (ze všech složek) – {mg} mg',
+  'label.perServing.caffeine': 'kofein celkem (ze všech složek) – nejvýše {mg} mg',
   'label.dosage':
     'Doporučené denní dávkování: {capsules} {capsuleUnit} v 1 dávce, nejvýše {servings}× denně.',
   'label.unit.capsule.one': 'kapsle',

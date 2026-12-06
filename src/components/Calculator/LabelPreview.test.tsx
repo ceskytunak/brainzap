@@ -39,8 +39,8 @@ async function open(data: Dataset = labelDataset) {
 
 const panel = () => screen.getByRole('region', { name: 'Štítek směsi' });
 const weight = () => screen.getByLabelText('Hmotnost (kg)');
-/** The per-serving caffeine on the label, as printed: „(kofein 140 mg v 1 dávce = …)“. */
-const labelCaffeine = () => /\(kofein ([\d,]+) mg v 1 dávce/.exec(panel().textContent ?? '')?.[1];
+/** The per-serving caffeine on the label, as printed: „(kofein nejvýše 140 mg v 1 dávce = …)“. */
+const labelCaffeine = () => /\(kofein nejvýše ([\d,]+) mg v 1 dávce/.exec(panel().textContent ?? '')?.[1];
 
 describe('live label panel (spec 13.1)', () => {
   test('shows the placeholder before any valid input', async () => {

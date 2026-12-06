@@ -73,7 +73,7 @@ export default function Calculator({ dataset, locale }: Props) {
         }}
       />
       <LabelPreview label={label} locale={locale} idPrefix={idPrefix} />
-      <div ref={liveRef} className="calc-result">
+      <div ref={liveRef} className="calc-outcome">
         {computed && (
           <CalculatorOutcomeView
             key={submitCount}

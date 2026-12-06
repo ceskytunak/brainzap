@@ -2,7 +2,8 @@ import type { ScreeningFlag } from '../../data/schema';
 
 export type Mode = 'light' | 'balanced' | 'max';
 export type Tolerance = 'low' | 'normal';
-export type CapsuleSizeId = '0' | '00';
+/** Spec 14.1: one serving is one size 00 capsule; size 0 is not offered. */
+export type CapsuleSizeId = '00';
 
 export interface CalculatorInput {
   weightKg: number;

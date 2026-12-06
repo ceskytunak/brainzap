@@ -40,11 +40,11 @@ test('a mode too strong for the weight is reduced, not refused (spec 14.3)', asy
   // Cap 3 × 0.7 × 50 = 105 mg; f = 105 / 114.223 = 0.91925.
   const result = page.getByRole('region', { name: 'Vaše směs' });
   await expect(
-    result.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti). Doporučujeme režim Balanced.'),
+    result.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku). Doporučujeme režim Balanced.'),
   ).toBeVisible();
   await expect(result.getByText('Při hmotnosti pod 60 kg doporučujeme režim Light.')).toBeVisible();
   const label = page.getByRole('region', { name: 'Štítek směsi' });
-  await expect(label.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti).')).toBeVisible();
+  await expect(label.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku).')).toBeVisible();
 });
 
 test('label values from the package are used and echoed', async ({ page }) => {

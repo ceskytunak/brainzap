@@ -273,7 +273,7 @@ describe('validateInput: id fields must be strings (review M2)', () => {
     ['mode', 'balanced', 'max'],
     ['tolerance', 'low', 'normal'],
     ['baseId', 'strong', 'easy'],
-    ['capsuleSize', '0', '00'],
+    ['capsuleSize', '000', '00'],
   ])('a %s that coerces to a valid id is rejected before any lookup', (field, first, then) => {
     expect(validateInput({ ...valid, [field]: flipping(first, then) } as unknown as CalculatorInput, fixtureDataset)).toEqual([
       { field, code: 'unknown_id' },
