@@ -53,6 +53,13 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   const capsule = byId(data.capsules, input.capsuleSize);
   const modules = input.moduleIds.map((id) => byId(data.modules, id));
   const ingredient = (id: string) => byId(data.ingredients, id);
+  const overrides = input.overrides ?? [];
+  const overrideFor = (id: string) => overrides.find((o) => o.ingredientId === id);
+  /** Label value if the user gave one (taken as exact), else the sourced range (spec 12.2). */
+  const effectiveCaffeine = (i: Ingredient) => {
+    const percent = overrideFor(i.id)?.caffeinePercent;
+    return percent !== undefined ? { min: percent * 10, max: percent * 10 } : caffeineRange(i);
+  };
 
   // 3. Caffeine target, hard-capped.
   const caffeineTargetMg = Math.min(
@@ -70,7 +77,7 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   let caffeineMin = 0;
   let computedMax = 0;
   for (const { ingredient: id, share } of base.caffeineShare) {
-    const range = caffeineRange(ingredient(id));
+    const range = effectiveCaffeine(ingredient(id));
     const grams = (caffeineTargetMg * (share / shareSum)) / range.max;
     add(id, grams * 1000);
     caffeineMin += grams * range.min;
@@ -82,6 +89,15 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   const caffeineMax = Math.min(computedMax, caffeineTargetMg);
   if (caffeineMin > caffeineMax * (1 + 1e-12)) throw new Error('caffeine min exceeds max: invalid data');
   caffeineMin = Math.min(caffeineMin, caffeineMax);
+
+  // 4b. Fixed actives of the base: same dose in every mode. The dose counts
+  //     dried-material equivalents; an n:1 extract only shrinks the mass (spec 12.1).
+  const fixedActives = (base.fixedActives ?? []).map((entry) => {
+    const extractRatio = overrideFor(entry.ingredient)?.extractRatio ?? 1;
+    const mg = entry.mgPerServing / extractRatio;
+    add(entry.ingredient, mg);
+    return { ingredientId: entry.ingredient, mg, rootEquivalentMg: entry.mgPerServing, extractRatio };
+  });
 
   // 5. Modules at fixed doses.
   for (const module of modules) {
@@ -104,12 +120,17 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
 
   // 7. Daily limit: caffeine cap, every module UL, and the practical ceiling.
   let maxServingsPerDay = maxWholeUnits(DAILY_CAP_MG, caffeineMax, MAX_SERVINGS_PER_DAY);
-  for (const module of modules) {
-    for (const entry of module.ingredients) {
-      if (entry.ulMgPerDay !== undefined) {
-        maxServingsPerDay = Math.min(maxServingsPerDay, maxWholeUnits(entry.ulMgPerDay, entry.mgPerServing, MAX_SERVINGS_PER_DAY));
-      }
+  // Per ingredient, across base and modules: summed dose against the smallest UL.
+  const doseById = new Map<string, number>();
+  const ulById = new Map<string, number>();
+  for (const entry of [...(base.fixedActives ?? []), ...modules.flatMap((m) => m.ingredients)]) {
+    doseById.set(entry.ingredient, (doseById.get(entry.ingredient) ?? 0) + entry.mgPerServing);
+    if (entry.ulMgPerDay !== undefined) {
+      ulById.set(entry.ingredient, Math.min(ulById.get(entry.ingredient) ?? Infinity, entry.ulMgPerDay));
     }
+  }
+  for (const [id, ul] of ulById) {
+    maxServingsPerDay = Math.min(maxServingsPerDay, maxWholeUnits(ul, doseById.get(id)!, MAX_SERVINGS_PER_DAY));
   }
   if (maxServingsPerDay < 1) return { kind: 'unfeasible', reason: 'daily_limit_below_one' };
 
@@ -126,7 +147,7 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   const warnings: Warning[] = [];
   if (input.mode === 'max') warnings.push('max_mode');
   const needsDilution = base.caffeineShare.some(
-    ({ ingredient: id }) => caffeineRange(ingredient(id)).max >= HIGH_POTENCY_MG_PER_G,
+    ({ ingredient: id }) => effectiveCaffeine(ingredient(id)).max >= HIGH_POTENCY_MG_PER_G,
   );
   if (needsDilution) warnings.push('geometric_dilution');
   if (maxServingsPerDay < 2) warnings.push('daily_limit_low');
@@ -138,8 +159,8 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
       caffeinePerServingMg: { min: caffeineMin, max: caffeineMax },
       capsulesPerServing,
       perServing,
-      fixedActives: [], // temporary until v2 Task 4
-      labelValues: [],
+      fixedActives,
+      labelValues: overrides.map((o) => ({ ...o })),
       perCapsule,
       batch,
       batchCapsules: capsulesPerServing * input.batchServings,

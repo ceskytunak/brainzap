@@ -263,3 +263,85 @@ describe('calculate: boundaries', () => {
     expect(mgOf(r, 'beetroot') ?? 0).toBeLessThan(1e-6);
   });
 });
+
+describe('calculate: fixed actives and overrides (spec 12)', () => {
+  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng' };
+
+  test('ginseng sits in every serving at its fixed dose (80 kg balanced, 00)', () => {
+    const r = ok(g);
+    const mg = (id: string) => r.perServing.find((a) => a.ingredientId === id)!.mg;
+    expect(r.caffeineTargetMg).toBeCloseTo(140, 9);
+    expect(mg('caffeine_anhydrous')).toBeCloseTo(137.931, 3);
+    expect(mg('panax_ginseng')).toBeCloseTo(400, 9);
+    expect(r.capsulesPerServing).toBe(2);
+    expect(mg('beetroot')).toBeCloseTo(261.956, 3);
+    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 400, rootEquivalentMg: 400, extractRatio: 1 }]);
+    expect(r.maxServingsPerDay).toBe(2);
+    expect(r.labelValues).toEqual([]);
+  });
+
+  test('the ginseng dose is the same in every mode', () => {
+    for (const mode of ['light', 'balanced', 'max'] as const) {
+      expect(ok({ ...g, mode }).fixedActives[0]!.rootEquivalentMg).toBe(400);
+    }
+  });
+
+  test('an extract ratio shrinks the mass, not the dose (4:1 → 100 mg, one capsule)', () => {
+    const r = ok({ ...g, overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
+    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 100, rootEquivalentMg: 400, extractRatio: 4 }]);
+    expect(r.capsulesPerServing).toBe(1);
+    expect(r.perServing.find((a) => a.ingredientId === 'beetroot')!.mg).toBeCloseTo(158.373, 3);
+    expect(r.labelValues).toEqual([{ ingredientId: 'panax_ginseng', extractRatio: 4 }]);
+  });
+
+  test('a caffeine % override is taken as exact: min = max = target', () => {
+    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }] });
+    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(140.4213, 3);
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(140, 9);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
+  });
+
+  test('the fixed-active UL limits servings per day (800 mg root → 2000 / 800 → 2)', () => {
+    const data = structuredClone(fixtureDataset);
+    data.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.mgPerServing = 800;
+    const outcome = calculate({ ...g, weightKg: 40, mode: 'light' }, data);
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind === 'ok') {
+      // Caffeine alone would allow the practical ceiling of 3 (40 mg per serving).
+      expect(outcome.result.maxServingsPerDay).toBe(2);
+      expect(outcome.result.capsulesPerServing).toBe(3);
+    }
+  });
+
+  test('a UL is enforced on the summed dose when base and module share an ingredient', () => {
+    const data = structuredClone(fixtureDataset);
+    data.modules.find((m) => m.id === 'ginseng')!.ingredients[0]!.ulMgPerDay = 2000;
+    // 400 mg (base) + 300 mg (module) = 700 mg per serving → 2000 / 700 = 2.86 → 2.
+    // Checked per module entry alone it would be 2000 / 300 → 3 (capped), so this pins the summing.
+    data.modules.find((m) => m.id === 'ginseng')!.ingredients[0]!.mgPerServing = 300;
+    const outcome = calculate({ ...g, weightKg: 40, mode: 'light', moduleIds: ['ginseng'] }, data);
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind === 'ok') expect(outcome.result.maxServingsPerDay).toBe(2);
+  });
+
+  test('dilution warning follows the effective content', () => {
+    const data = structuredClone(fixtureDataset);
+    data.bases.push({ id: 'guarana_only', name: { cs: 'G' }, filler: 'beetroot', caffeineShare: [{ ingredient: 'guarana', share: 1 }], status: 'approved', sources: data.bases[0]!.sources });
+    const input: CalculatorInput = { ...baseInput, baseId: 'guarana_only', weightKg: 40, mode: 'light', tolerance: 'low' };
+    const plain = calculate(input, data);
+    const extract = calculate({ ...input, overrides: [{ ingredientId: 'guarana', caffeinePercent: 50 }] }, data);
+    expect(plain.kind === 'ok' && plain.result.warnings.includes('geometric_dilution')).toBe(false);
+    expect(extract.kind === 'ok' && extract.result.warnings.includes('geometric_dilution')).toBe(true);
+  });
+
+  test('invalid overrides are reported, not computed', () => {
+    expect(calculate({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }] }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
+    });
+  });
+
+  test('bases without fixed actives report none', () => {
+    expect(ok(baseInput).fixedActives).toEqual([]);
+  });
+});
