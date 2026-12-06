@@ -16,6 +16,11 @@ export interface CalculatorInput {
   batchServings: number;
   /** Optional label values; omitted or empty means the dataset defaults. */
   overrides?: IngredientOverride[];
+  /**
+   * Ingredients for which the user explicitly chose the plain powder with the default content (spec 12.5).
+   * Every `formChoiceRequired` ingredient of the base needs exactly one choice: listed here, or overridden.
+   */
+  confirmedDefaults?: string[];
 }
 
 /** A value the user read off the package of the product they bought (spec 12.2). Exactly one field is set. */
@@ -31,7 +36,9 @@ export type InputField = keyof CalculatorInput;
 
 export interface InputError {
   field: InputField;
-  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate' | 'not_overridable';
+  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate' | 'not_overridable' | 'form_choice_missing';
+  /** The ingredient an `overrides` or `confirmedDefaults` error is about, when the input named one. */
+  ingredientId?: string;
 }
 
 export interface IngredientAmount {

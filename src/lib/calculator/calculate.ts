@@ -11,7 +11,7 @@ import {
   TOLERANCE_FACTOR,
 } from './constants';
 import type { BatchLine, CalculatorInput, CalculatorOutcome, IngredientAmount, Warning } from './types';
-import { validateInput } from './validate';
+import { overrideField, ownOverrides, validateWithOverrides } from './validate';
 
 function byId<T extends { id: string }>(items: T[], id: string): T {
   const found = items.find((item) => item.id === id);
@@ -45,19 +45,21 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   if (!Array.isArray(input.screening)) return { kind: 'blocked', flags: [] };
   if (input.screening.length > 0) return { kind: 'blocked', flags: [...input.screening] };
 
-  // 2. Never compute on invalid input.
-  const errors = validateInput(input, data);
-  if (errors.length > 0) return { kind: 'invalid', errors };
+  // 2. Never compute on invalid input. The label values are copied once, and the
+  //    same copies are validated and computed with (review M1).
+  const overrides = ownOverrides(input.overrides);
+  const errors = validateWithOverrides(input, overrides, data);
+  if (errors.length > 0 || overrides === null) return { kind: 'invalid', errors };
 
   const base = byId(data.bases, input.baseId);
   const capsule = byId(data.capsules, input.capsuleSize);
   const modules = input.moduleIds.map((id) => byId(data.modules, id));
   const ingredient = (id: string) => byId(data.ingredients, id);
-  const overrides = input.overrides ?? [];
-  const overrideFor = (id: string) => overrides.find((o) => o.ingredientId === id);
+  const overrideFor = (id: string) => overrides.find((o) => overrideField(o, 'ingredientId') === id);
   /** Label value if the user gave one (taken as exact), else the sourced range (spec 12.2). */
   const effectiveCaffeine = (i: Ingredient) => {
-    const percent = overrideFor(i.id)?.caffeinePercent;
+    const o = overrideFor(i.id);
+    const percent = o === undefined ? undefined : (overrideField(o, 'caffeinePercent') as number | undefined);
     return percent !== undefined ? { min: percent * 10, max: percent * 10 } : caffeineRange(i);
   };
 
@@ -93,7 +95,8 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
   // 4b. Fixed actives of the base: same dose in every mode. The dose counts
   //     dried-material equivalents; an n:1 extract only shrinks the mass (spec 12.1).
   const fixedActives = (base.fixedActives ?? []).map((entry) => {
-    const extractRatio = overrideFor(entry.ingredient)?.extractRatio ?? 1;
+    const o = overrideFor(entry.ingredient);
+    const extractRatio = (o === undefined ? undefined : (overrideField(o, 'extractRatio') as number | undefined)) ?? 1;
     const mg = entry.mgPerServing / extractRatio;
     add(entry.ingredient, mg);
     return { ingredientId: entry.ingredient, mg, rootEquivalentMg: entry.mgPerServing, extractRatio };
@@ -160,7 +163,7 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
       capsulesPerServing,
       perServing,
       fixedActives,
-      labelValues: overrides.map((o) => ({ ...o })),
+      labelValues: overrides.map((o) => ({ ...o })), // already plain copies from ownOverrides
       perCapsule,
       batch,
       batchCapsules: capsulesPerServing * input.batchServings,

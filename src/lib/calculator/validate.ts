@@ -2,7 +2,45 @@ import type { Dataset } from '../../data/schema';
 import { BATCH_SERVINGS, MG_PER_KG, TOLERANCE_FACTOR, WEIGHT_KG } from './constants';
 import type { CalculatorInput, IngredientOverride, InputError } from './types';
 
+const OVERRIDE_KEYS = ['ingredientId', 'caffeinePercent', 'extractRatio'] as const;
+
+/**
+ * Plain copies of the label values, read once and from own properties only, so neither a getter
+ * nor a polluted prototype can make the validated value differ from the computed one (review M1).
+ * `undefined` means no overrides; any other non-array is `null`. The copies are NOT validated:
+ * a field is present only if the entry had it as an own property with a defined value.
+ */
+export function ownOverrides(raw: unknown): IngredientOverride[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return null;
+  return raw.map((entry: unknown) => {
+    const copy: Record<string, unknown> = {};
+    if (typeof entry === 'object' && entry !== null) {
+      for (const key of OVERRIDE_KEYS) {
+        if (!Object.hasOwn(entry, key)) continue;
+        const value: unknown = (entry as Record<string, unknown>)[key];
+        if (value !== undefined) copy[key] = value;
+      }
+    }
+    return copy as unknown as IngredientOverride;
+  });
+}
+
+/** A field of an `ownOverrides` copy; never falls through to the prototype. */
+export function overrideField<K extends keyof IngredientOverride>(entry: IngredientOverride, key: K): unknown {
+  return Object.hasOwn(entry, key) ? entry[key] : undefined;
+}
+
 export function validateInput(input: CalculatorInput, data: Dataset): InputError[] {
+  return validateWithOverrides(input, ownOverrides(input.overrides), data);
+}
+
+/** `overrides` must come from `ownOverrides`; `calculate` passes the same copies it computes with. */
+export function validateWithOverrides(
+  input: CalculatorInput,
+  overrides: IngredientOverride[] | null,
+  data: Dataset,
+): InputError[] {
   const errors: InputError[] = [];
 
   if (!Number.isFinite(input.weightKg) || input.weightKg < WEIGHT_KG.min || input.weightKg > WEIGHT_KG.max) {
@@ -28,34 +66,63 @@ export function validateInput(input: CalculatorInput, data: Dataset): InputError
     errors.push({ field: 'moduleIds', code: 'duplicate' });
   }
 
-  const overrides: unknown = input.overrides ?? [];
-  const report = (code: InputError['code']) => {
-    if (!errors.some((e) => e.field === 'overrides' && e.code === code)) errors.push({ field: 'overrides', code });
+  /** One error per (field, code, ingredient); the id is attached only when the input named one as a string. */
+  const report = (field: 'overrides' | 'confirmedDefaults', code: InputError['code'], ingredientId?: unknown) => {
+    const id = typeof ingredientId === 'string' ? ingredientId : undefined;
+    if (errors.some((e) => e.field === field && e.code === code && e.ingredientId === id)) return;
+    errors.push(id === undefined ? { field, code } : { field, code, ingredientId: id });
   };
-  if (!Array.isArray(overrides)) {
-    report('not_overridable');
+
+  const base = data.bases.find((b) => b.id === input.baseId);
+  const inBase = new Set(
+    base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : [],
+  );
+  const formChoiceIds = data.ingredients.filter((i) => i.formChoiceRequired === true && inBase.has(i.id)).map((i) => i.id);
+
+  const overridden = new Set<string>();
+  if (overrides === null) {
+    report('overrides', 'not_overridable');
   } else {
-    const base = data.bases.find((b) => b.id === input.baseId);
-    const inBase = new Set(
-      base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : [],
-    );
     const inRange = (value: unknown, r: { min: number; max: number }) =>
       typeof value === 'number' && Number.isFinite(value) && value >= r.min && value <= r.max;
-    const seen = new Set<string>();
-    for (const o of overrides as unknown[]) {
-      const entry = (o ?? {}) as Partial<IngredientOverride>;
-      const ingredient = data.ingredients.find((i) => i.id === entry.ingredientId);
+    for (const entry of overrides) {
+      const id = overrideField(entry, 'ingredientId');
+      const ingredient = typeof id === 'string' ? data.ingredients.find((i) => i.id === id) : undefined;
       if (ingredient === undefined || !inBase.has(ingredient.id)) {
-        report('not_overridable');
+        report('overrides', 'not_overridable', id);
         continue;
       }
-      if (seen.has(ingredient.id)) report('duplicate');
-      seen.add(ingredient.id);
-      const hasPercent = entry.caffeinePercent !== undefined;
-      const hasRatio = entry.extractRatio !== undefined;
+      if (overridden.has(ingredient.id)) report('overrides', 'duplicate', ingredient.id);
+      overridden.add(ingredient.id);
+      const percent = overrideField(entry, 'caffeinePercent');
+      const ratio = overrideField(entry, 'extractRatio');
+      const hasPercent = percent !== undefined;
       const bounds = hasPercent ? ingredient.caffeineOverridePercent : ingredient.extractRatioOverride;
-      if (hasPercent === hasRatio || bounds === undefined) report('not_overridable');
-      else if (!inRange(hasPercent ? entry.caffeinePercent : entry.extractRatio, bounds)) report('out_of_range');
+      if (hasPercent === (ratio !== undefined) || bounds === undefined) report('overrides', 'not_overridable', ingredient.id);
+      else if (!inRange(hasPercent ? percent : ratio, bounds)) report('overrides', 'out_of_range', ingredient.id);
+    }
+  }
+
+  // Explicit form choice (spec 12.5): the default powder, or a label value; never neither, never both.
+  const confirmed = input.confirmedDefaults ?? [];
+  const confirmedIds = new Set<string>();
+  const confirmedValid = Array.isArray(confirmed) && confirmed.every((id) => typeof id === 'string');
+  if (!confirmedValid) {
+    report('confirmedDefaults', 'not_overridable');
+  } else {
+    for (const id of confirmed as string[]) {
+      if (confirmedIds.has(id)) report('confirmedDefaults', 'duplicate', id);
+      confirmedIds.add(id);
+      if (!formChoiceIds.includes(id)) report('confirmedDefaults', 'not_overridable', id);
+    }
+  }
+  // A malformed overrides or confirmedDefaults value has already failed closed above.
+  if (overrides !== null && confirmedValid) {
+    for (const id of formChoiceIds) {
+      const isConfirmed = confirmedIds.has(id);
+      const isOverridden = overridden.has(id);
+      if (!isConfirmed && !isOverridden) report('overrides', 'form_choice_missing', id);
+      else if (isConfirmed && isOverridden) report('overrides', 'not_overridable', id);
     }
   }
 

@@ -267,7 +267,8 @@ describe('calculate: boundaries', () => {
 });
 
 describe('calculate: fixed actives and overrides (spec 12)', () => {
-  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng' };
+  // Ginseng needs an explicit form choice (spec 12.5); these tests confirm the default powder unless they override it.
+  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] };
 
   test('ginseng sits in every serving at its fixed dose (80 kg balanced, 00)', () => {
     const r = ok(g);
@@ -289,7 +290,7 @@ describe('calculate: fixed actives and overrides (spec 12)', () => {
   });
 
   test('an extract ratio shrinks the mass, not the dose (4:1 → 100 mg, one capsule)', () => {
-    const r = ok({ ...g, overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
+    const r = ok({ ...g, confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
     expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 100, rootEquivalentMg: 400, extractRatio: 4 }]);
     expect(r.capsulesPerServing).toBe(1);
     expect(r.perServing.find((a) => a.ingredientId === 'beetroot')!.mg).toBeCloseTo(158.373, 3);
@@ -340,11 +341,56 @@ describe('calculate: fixed actives and overrides (spec 12)', () => {
   test('invalid overrides are reported, not computed', () => {
     expect(calculate({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }] }, fixtureDataset)).toEqual({
       kind: 'invalid',
-      errors: [{ field: 'overrides', code: 'out_of_range' }],
+      errors: [{ field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' }],
+    });
+  });
+
+  test('without a form choice for ginseng nothing is computed (spec 12.5)', () => {
+    expect(calculate({ ...g, confirmedDefaults: undefined }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' }],
     });
   });
 
   test('bases without fixed actives report none', () => {
     expect(ok(baseInput).fixedActives).toEqual([]);
+  });
+});
+
+describe('calculate: label values are read once, from own properties (review M1)', () => {
+  test('a getter cannot pass validation with one value and compute with another', () => {
+    let reads = 0;
+    const entry = {
+      ingredientId: 'caffeine_anhydrous',
+      get caffeinePercent() {
+        reads += 1;
+        return reads <= 2 ? 99 : 1;
+      },
+    };
+    const r = ok({ overrides: [entry as { ingredientId: string; caffeinePercent: number }] });
+    expect(reads).toBe(1);
+    // 140 mg × 0.9 / 990 mg/g = 127.2727 mg, computed with the validated 99 %.
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(127.2727, 3);
+    expect(r.labelValues).toStrictEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }]);
+  });
+
+  test('labelValues are plain copies without foreign keys', () => {
+    const entry = { ingredientId: 'caffeine_anhydrous', caffeinePercent: 99, note: 'x' };
+    const r = ok({ overrides: [entry] });
+    expect(r.labelValues).toStrictEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }]);
+    expect(r.labelValues[0]).not.toBe(entry);
+  });
+
+  test('a polluted Object.prototype cannot supply a label value', () => {
+    const proto = Object.prototype as Record<string, unknown>;
+    proto.caffeinePercent = 99;
+    try {
+      expect(calculate({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous' }] }, fixtureDataset)).toEqual({
+        kind: 'invalid',
+        errors: [{ field: 'overrides', code: 'not_overridable', ingredientId: 'caffeine_anhydrous' }],
+      });
+    } finally {
+      delete proto.caffeinePercent;
+    }
   });
 });

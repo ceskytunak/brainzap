@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { fixtureDataset } from './__fixtures__/dataset';
 import type { CalculatorInput } from './types';
-import { validateInput } from './validate';
+import { ownOverrides, validateInput } from './validate';
 
 const valid: CalculatorInput = {
   weightKg: 80,
@@ -47,8 +47,13 @@ describe('validateInput', () => {
 
 describe('validateInput: overrides (spec 12.2)', () => {
   const g = { ...valid, baseId: 'with_ginseng' };
+  // Ginseng needs a form choice (spec 12.5): a ginseng override, or else the confirmed default powder.
+  const choiceFor = (overrides: unknown) =>
+    Array.isArray(overrides) && overrides.some((o) => o?.ingredientId === 'panax_ginseng') ? [] : ['panax_ginseng'];
   const codes = (overrides: unknown) =>
-    validateInput({ ...g, overrides } as CalculatorInput, fixtureDataset).filter((e) => e.field === 'overrides').map((e) => e.code);
+    validateInput({ ...g, overrides, confirmedDefaults: choiceFor(overrides) } as CalculatorInput, fixtureDataset)
+      .filter((e) => e.field === 'overrides')
+      .map((e) => e.code);
 
   test('omitted or empty overrides are fine', () => {
     expect(codes(undefined)).toEqual([]);
@@ -77,12 +82,118 @@ describe('validateInput: overrides (spec 12.2)', () => {
     expect(codes([{ ingredientId: 'caffeine_anhydrous' }])).toEqual(['not_overridable']);
     expect(codes([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99, extractRatio: 2 }])).toEqual(['not_overridable']);
   });
-  test('the same ingredient twice is a duplicate; each code is reported once', () => {
+  test('the same ingredient twice is a duplicate; each code is reported once per ingredient', () => {
     expect(codes([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }, { ingredientId: 'caffeine_anhydrous', caffeinePercent: 98 }])).toEqual(['duplicate']);
-    expect(codes([{ ingredientId: 'nope', caffeinePercent: 1 }, { ingredientId: 'nope2', caffeinePercent: 1 }])).toEqual(['not_overridable']);
+    expect(codes([{ ingredientId: 'nope', caffeinePercent: 1 }, { ingredientId: 'nope', caffeinePercent: 2 }])).toEqual(['not_overridable']);
+    expect(codes([{ ingredientId: 'nope', caffeinePercent: 1 }, { ingredientId: 'nope2', caffeinePercent: 1 }])).toEqual(['not_overridable', 'not_overridable']);
   });
   test('a non-array overrides value fails closed', () => {
     expect(codes('caffeine')).toEqual(['not_overridable']);
     expect(codes([null])).toEqual(['not_overridable']);
+  });
+});
+
+describe('validateInput: form choice (spec 12.5)', () => {
+  const g: CalculatorInput = { ...valid, baseId: 'with_ginseng' };
+  const errs = (patch: Record<string, unknown>) => validateInput({ ...g, ...patch } as CalculatorInput, fixtureDataset);
+
+  test('a formChoiceRequired ingredient without a choice is form_choice_missing', () => {
+    expect(errs({})).toEqual([{ field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' }]);
+    expect(errs({ confirmedDefaults: [] })).toEqual([{ field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' }]);
+    // A caffeine override is not a choice for ginseng.
+    expect(errs({ overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }] })).toEqual([
+      { field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+  test('the confirmed default or an override is a choice', () => {
+    expect(errs({ confirmedDefaults: ['panax_ginseng'] })).toEqual([]);
+    expect(errs({ overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] })).toEqual([]);
+  });
+  test('both the confirmed default and an override is not_overridable', () => {
+    expect(errs({ confirmedDefaults: ['panax_ginseng'], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] })).toEqual([
+      { field: 'overrides', code: 'not_overridable', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+  test('a confirmed default that is not a formChoiceRequired ingredient of the base is not_overridable', () => {
+    expect(errs({ confirmedDefaults: ['panax_ginseng', 'caffeine_anhydrous'] })).toEqual([
+      { field: 'confirmedDefaults', code: 'not_overridable', ingredientId: 'caffeine_anhydrous' },
+    ]);
+    expect(errs({ confirmedDefaults: ['panax_ginseng', 'nope'] })).toEqual([
+      { field: 'confirmedDefaults', code: 'not_overridable', ingredientId: 'nope' },
+    ]);
+    expect(validateInput({ ...valid, confirmedDefaults: ['panax_ginseng'] }, fixtureDataset)).toEqual([
+      { field: 'confirmedDefaults', code: 'not_overridable', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+  test('confirmedDefaults that is not an array of strings is not_overridable', () => {
+    expect(errs({ confirmedDefaults: 'panax_ginseng' })).toContainEqual({ field: 'confirmedDefaults', code: 'not_overridable' });
+    expect(errs({ confirmedDefaults: ['panax_ginseng', 42] })).toStrictEqual([{ field: 'confirmedDefaults', code: 'not_overridable' }]);
+  });
+  test('a repeated confirmed default is a duplicate', () => {
+    expect(errs({ confirmedDefaults: ['panax_ginseng', 'panax_ginseng'] })).toEqual([
+      { field: 'confirmedDefaults', code: 'duplicate', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+});
+
+describe('validateInput: override errors name the ingredient (review I2)', () => {
+  const g = { ...valid, baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] };
+  const errs = (overrides: unknown) => validateInput({ ...g, overrides } as CalculatorInput, fixtureDataset);
+
+  test('errors on an entry with a string id carry it', () => {
+    expect(errs([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }])).toStrictEqual([
+      { field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' },
+    ]);
+    expect(errs([{ ingredientId: 'guarana', caffeinePercent: 10 }])).toStrictEqual([
+      { field: 'overrides', code: 'not_overridable', ingredientId: 'guarana' },
+    ]);
+    expect(errs([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }, { ingredientId: 'caffeine_anhydrous', caffeinePercent: 98 }])).toStrictEqual([
+      { field: 'overrides', code: 'duplicate', ingredientId: 'caffeine_anhydrous' },
+    ]);
+  });
+  test('errors without a string id carry none', () => {
+    expect(errs('caffeine')).toStrictEqual([{ field: 'overrides', code: 'not_overridable' }]);
+    expect(errs([null])).toStrictEqual([{ field: 'overrides', code: 'not_overridable' }]);
+    expect(errs([{ ingredientId: 7, caffeinePercent: 99 }])).toStrictEqual([{ field: 'overrides', code: 'not_overridable' }]);
+  });
+  test('two ingredients with the same code get one error each', () => {
+    const overrides = [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }, { ingredientId: 'panax_ginseng', extractRatio: 8 }];
+    expect(validateInput({ ...valid, baseId: 'with_ginseng', overrides }, fixtureDataset)).toEqual([
+      { field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' },
+      { field: 'overrides', code: 'out_of_range', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+});
+
+describe('ownOverrides (review M1)', () => {
+  test('undefined is an empty list; a non-array is null', () => {
+    expect(ownOverrides(undefined)).toEqual([]);
+    expect(ownOverrides('x')).toBeNull();
+    expect(ownOverrides(null)).toBeNull();
+    expect(ownOverrides({ length: 1, 0: {} })).toBeNull();
+  });
+  test('copies keep only own ingredientId, caffeinePercent and extractRatio', () => {
+    const inherited = Object.assign(Object.create({ caffeinePercent: 99, extractRatio: 4 }), { ingredientId: 'caffeine_anhydrous' });
+    const list = [{ ingredientId: 'guarana', caffeinePercent: 10, extra: 1 }, inherited, null];
+    const copies = ownOverrides(list)!;
+    expect(copies).toStrictEqual([{ ingredientId: 'guarana', caffeinePercent: 10 }, { ingredientId: 'caffeine_anhydrous' }, {}]);
+    expect(copies[0]).not.toBe(list[0]);
+  });
+  test('each value is read once', () => {
+    let reads = 0;
+    const entry = { ingredientId: 'caffeine_anhydrous', get caffeinePercent() { reads += 1; return 99; } };
+    ownOverrides([entry]);
+    expect(reads).toBe(1);
+  });
+  test('a polluted Object.prototype does not supply a missing label value', () => {
+    const proto = Object.prototype as Record<string, unknown>;
+    proto.caffeinePercent = 99;
+    try {
+      expect(validateInput({ ...valid, overrides: [{ ingredientId: 'caffeine_anhydrous' }] }, fixtureDataset)).toEqual([
+        { field: 'overrides', code: 'not_overridable', ingredientId: 'caffeine_anhydrous' },
+      ]);
+    } finally {
+      delete proto.caffeinePercent;
+    }
   });
 });

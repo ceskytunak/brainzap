@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
-import { SCREENING_FLAGS, type Dataset } from '../../data/schema';
+import { SCREENING_FLAGS, type Dataset, type ScreeningFlag } from '../../data/schema';
 import { calculate } from './calculate';
 import type { CalculatorInput, CalculatorResult, CapsuleSizeId, IngredientOverride, Mode, Tolerance } from './types';
 
@@ -22,38 +22,50 @@ const SLACK = 1e-6;
  * Shared so the same suite guards both the test fixture and the published data.
  */
 export function describeSafetyProperties(label: string, data: Dataset, numRuns = 2000): void {
-  const overridesFor = (baseId: string): fc.Arbitrary<IngredientOverride[]> => {
+  /** A label value, the confirmed default powder, or nothing (only allowed without formChoiceRequired). */
+  type Choice = IngredientOverride | { confirmed: string } | undefined;
+  type Choices = Pick<CalculatorInput, 'overrides' | 'confirmedDefaults'>;
+
+  const choicesFor = (baseId: string): fc.Arbitrary<Choices> => {
     const base = data.bases.find((b) => b.id === baseId)!;
     const ids = [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)];
-    const options = ids.flatMap((id): fc.Arbitrary<IngredientOverride | undefined>[] => {
+    const options = ids.flatMap((id): fc.Arbitrary<Choice>[] => {
       const i = data.ingredients.find((x) => x.id === id)!;
+      let override: fc.Arbitrary<IngredientOverride> | undefined;
       if (i.caffeineOverridePercent) {
         const r = i.caffeineOverridePercent;
-        return [fc.option(fc.double({ min: r.min, max: r.max, noNaN: true }).map((p) => ({ ingredientId: id, caffeinePercent: p })), { nil: undefined })];
-      }
-      if (i.extractRatioOverride) {
+        override = fc.double({ min: r.min, max: r.max, noNaN: true }).map((p) => ({ ingredientId: id, caffeinePercent: p }));
+      } else if (i.extractRatioOverride) {
         const r = i.extractRatioOverride;
-        return [fc.option(fc.double({ min: r.min, max: r.max, noNaN: true }).map((n) => ({ ingredientId: id, extractRatio: n })), { nil: undefined })];
+        override = fc.double({ min: r.min, max: r.max, noNaN: true }).map((n) => ({ ingredientId: id, extractRatio: n }));
       }
-      return [];
+      if (override === undefined) return [];
+      // spec 12.5: a formChoiceRequired ingredient always gets exactly one choice, never neither.
+      if (i.formChoiceRequired) return [fc.oneof(override, fc.constant({ confirmed: id }))];
+      return [fc.option(override, { nil: undefined })];
     });
-    return fc.tuple(...(options as [fc.Arbitrary<IngredientOverride | undefined>])).map((list) => list.filter((o): o is IngredientOverride => o !== undefined));
+    return fc.tuple(...(options as [fc.Arbitrary<Choice>])).map((list) => ({
+      overrides: list.filter((c): c is IngredientOverride => c !== undefined && 'ingredientId' in c),
+      confirmedDefaults: list.flatMap((c) => (c !== undefined && 'confirmed' in c ? [c.confirmed] : [])),
+    }));
   };
 
   const validInput: fc.Arbitrary<CalculatorInput> = fc
     .constantFrom(...data.bases.map((b) => b.id))
     .chain((baseId) =>
-      fc.record({
-        weightKg: fc.double({ min: 40, max: 150, noNaN: true }),
-        mode: fc.constantFrom<Mode>('light', 'balanced', 'max'),
-        tolerance: fc.constantFrom<Tolerance>('low', 'normal'),
-        screening: fc.constant([]),
-        baseId: fc.constant(baseId),
-        moduleIds: fc.subarray(data.modules.map((m) => m.id)),
-        capsuleSize: fc.constantFrom(...data.capsules.map((c) => c.id as CapsuleSizeId)),
-        batchServings: fc.integer({ min: 10, max: 200 }),
-        overrides: overridesFor(baseId),
-      }),
+      fc
+        .record({
+          weightKg: fc.double({ min: 40, max: 150, noNaN: true }),
+          mode: fc.constantFrom<Mode>('light', 'balanced', 'max'),
+          tolerance: fc.constantFrom<Tolerance>('low', 'normal'),
+          screening: fc.constant<ScreeningFlag[]>([]),
+          baseId: fc.constant(baseId),
+          moduleIds: fc.subarray(data.modules.map((m) => m.id)),
+          capsuleSize: fc.constantFrom(...data.capsules.map((c) => c.id as CapsuleSizeId)),
+          batchServings: fc.integer({ min: 10, max: 200 }),
+          choices: choicesFor(baseId),
+        })
+        .map(({ choices, ...rest }): CalculatorInput => ({ ...rest, ...choices })),
     );
 
   const forEveryResult = (check: (input: CalculatorInput, result: CalculatorResult) => void) =>
