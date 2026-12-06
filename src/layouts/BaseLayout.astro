@@ -1,0 +1,37 @@
+---
+import '../styles/global.css';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { hasDrafts } from '../data/load';
+import { DEFAULT_LOCALE, LOCALE_TAGS } from '../i18n/config';
+import { t } from '../i18n/ui';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const locale = DEFAULT_LOCALE;
+const pageTitle = title === t(locale, 'site.name') ? title : `${title} | ${t(locale, 'site.name')}`;
+---
+<!doctype html>
+<html lang={LOCALE_TAGS[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {hasDrafts && <meta name="robots" content="noindex, nofollow" />}
+  </head>
+  <body>
+    <a class="skip-link" href="#obsah">{t(locale, 'a11y.skipLink')}</a>
+    {hasDrafts && <aside class="draft-banner" aria-label={t(locale, 'draft.label')}>{t(locale, 'draft.banner')}</aside>}
+    <SiteHeader />
+    <main id="obsah">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

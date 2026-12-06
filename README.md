@@ -1,22 +1,41 @@
 # BrainZap!
 
-Welcome to the open source repository for BrainZap!, a food supplement designed to boost your productivity. BrainZap! is made from a fine-tuned selection of herbs, vitamins, and caffeine, and can be made easily at home from comercially available ingrediences and with 3d printed tools.
+Otevřený recept na domácí kofeinové kapsle a míchačka, která podle hmotnosti spočítá složení
+směsi. Nikdy přitom nepřekročí limity EFSA: 200 mg kofeinu na dávku, 3 mg na kilogram hmotnosti a 400 mg za den.
 
-This repository includes everything you need to make BrainZap!, from the recipe to 3D printed capsule fillers and pill boxes. It also includes pill box vignette with safety instructions, and resources for DIY food supplement creators.
+Web: https://brainzap.cybrainia.cz (plánovaná adresa, zatím nenasazeno)
 
-We encourage you to contribute to this project by sharing your own recipe variants, user feedback, 3D models, and visual material. We also want to help other DIY food supplement creators, so please don't hesitate to reach out if you have any questions or need assistance.
+> Orientační informace, nejde o lékařskou radu. Přečtěte si [Bezpečnost](src/content/pages/bezpecnost.md).
 
-## Why BrainZap!?
+## Vývoj
 
-BrainZap! is a great alternative to commercial brain supplements because it is:
+Vyžaduje Node podle `.nvmrc`.
 
-- *Affordable:* BrainZap is much cheaper to make at home than to buy commercially.
-- *Healthier:* You can control the ingredients in BrainZap and avoid any artificial additives or fillers.
-- *More customizable:* You can adjust the recipe to suit your individual needs and preferences.
-- *More sustainable:* Making BrainZap at home reduces waste and environmental impact.
+```bash
+npm ci
+npm run dev        # http://localhost:4321
+npm run verify     # astro check + testy + build
+npm run test:e2e   # nejdřív spustí build, pak smoke a CSP testy (Playwright) proti produkčnímu buildu
+npm run csp:hashes # vypíše CSP hashe inline skriptů a stylů z dist/ (po buildu)
+```
 
-## How to get started
+## Jak je to poskládané
 
-To get started with BrainZap, simply download the files from this repository and follow the instructions. You can find a detailed guide on how to make BrainZap! here: [link to guide]
+| Cesta | Co obsahuje |
+|---|---|
+| `src/data/*.yaml` | Všechna čísla (ingredience, základy, moduly, kapsle), validovaná zod schématem v `src/data/schema.ts` |
+| `src/lib/calculator/` | Výpočet směsi: čistá funkce bez UI, s unit a property testy |
+| `src/components/Calculator/` | React ostrov míchačky, jediný JavaScript na webu |
+| `src/content/` | Texty stránek v Markdownu. Stránky ingrediencí a modulů berou čísla z `src/data`, stránka Bezpečnost uvádí limity EFSA jako text |
+| `docs/superpowers/` | Specifikace a implementační plány |
+| `legacy/` | Původní neověřený obsah z roku 2023, smaže se po migraci |
 
-We also recommend that you join the BrainZap community on GitHub to share your experiences and get help from other users.
+Adresa webu pro kanonické odkazy se nastavuje proměnnou `BRAINZAP_SITE_URL` (výchozí je plánovaná adresa výše).
+
+Každá položka v `src/data` má `status`. `draft` se smí objevit při vývoji a v preview, ale produkční
+build (`BRAINZAP_REQUIRE_APPROVED=1`) s ní neprojde. `approved` vyžaduje alespoň jeden zdroj.
+
+## Licence
+
+Obsah a data v `src/content/`, `src/data/` a `docs/research/` jsou pod CC BY-SA 4.0
+(`LICENSE-CONTENT.md`). Všechno ostatní, včetně `legacy/` a `docs/superpowers/`, je pod MIT (`LICENSE`).

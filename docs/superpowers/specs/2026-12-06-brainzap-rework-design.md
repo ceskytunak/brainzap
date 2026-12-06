@@ -1,0 +1,342 @@
+# BrainZap: přepracování na informační web s míchací kalkulačkou
+
+**Datum:** 2026-12-06
+**Stav:** schváleno (návrh), k revizi (spec)
+**Nahrazuje:** obsah tohoto repa ve stavu z 2023-11 a repo `ceskytunak/brainzap-app`
+
+Dokument je česky. Kód, identifikátory, názvy souborů, commity a komentáře
+zůstávají anglicky. Texty webu jsou česky.
+
+---
+
+## 1. Co stavíme a proč
+
+BrainZap je open source projekt, který ukazuje, jak si doma složit
+kofeinovou směs do kapslí z běžně dostupných surovin. Nový web má dvě části:
+
+1. **Informační část**: ověřené popisy ingrediencí a modulů, návod na plnění
+   kapslí a stránka o bezpečnosti.
+2. **Míchací kalkulačka**: podle hmotnosti uživatele a zvoleného režimu navrhne
+   složení kapsle a vážicí seznam pro celou šarži.
+
+Web **nic neprodává** a nesbírá žádná data. Běží na `brainzap.cybrainia.cz`.
+Doména je dočasná, proto nesmí být v kódu natvrdo, ale v jednom konfiguračním
+místě.
+
+### 1.1 Výchozí stav (analýza z 2026-12-06)
+
+- `ceskytunak/brainzap`: 28 commitů, naposledy 2023-11-10. Obsahuje Markdown
+  s 5 recepturami, z nichž čísla má jen *Easy* (Evo, Gotu a Brahmi jsou
+  prázdné), dále 10 popisů ingrediencí a tabulku WHO DDD. Texty jsou
+  neověřené a místy chybné: matcha uvádí obsah kofeinu o řád vyšší, než
+  odpovídá skutečnosti, u gotu koly jsou látky převzaté z brahmi a ginseng
+  odkazuje na článek o ostropestřci. README slibuje 3D modely a návod, které
+  v repu nejsou.
+- `ceskytunak/brainzap-app`: prototyp v Express a Pug se 2 funkčními
+  stránkami. `/recipes` a `/accessories` vrací chybu 500, protože chybí
+  šablony. Mobilní navigace je rozbitá a `npm audit` hlásí 17 zranitelností,
+  z toho 2 kritické. Z prototypu se nepřebírá nic kromě palety barev
+  a obrázku na pozadí.
+- Původní doména `brainzap.space` se nepřekládá. Web nikdy neběžel.
+- GCP projekt `brainzup` z 2023-11-01 je prázdný a má zapnutý billing.
+
+## 2. Rozhodnutí z rozhovoru
+
+| Téma | Rozhodnutí |
+|---|---|
+| Rozsah | Jen informační web, bez prodejního kanálu |
+| Jazyk | CZ a EN, zatím jen CZ. i18n je od začátku připravené, CZ na `/`, EN později na `/en/` |
+| Doména | `brainzap.cybrainia.cz`, zatím dočasně |
+| Strop kofeinu | Kalkulačka nikdy nedoporučí víc, než EFSA považuje za bezpečné: 200 mg na dávku a 400 mg za den |
+| Model směsi | Pevný kofeinový základ a k němu volitelné moduly s pevnou dávkou |
+| Vstupy | Hmotnost, režim, bezpečnostní filtr, tolerance kofeinu, velikost kapsle a šarže. Čas užití **není** vstupem |
+| Stack | Astro (statický výstup) a React ostrov pro kalkulačku |
+| Repo | Tohle repo. `brainzap-app` se po spuštění archivuje |
+| Hosting | Samostatný Firebase projekt v existujícím GCP projektu **`brainzup`** (ID se skutečně píše takto) |
+| DNS | Zónu `cybrainia.cz` vlastní Terraform v repu `jakubkriz_tech`, takže záznamy přibydou tam |
+
+## 3. Architektura
+
+```
+brainzap/
+├── src/
+│   ├── content/                # Markdown: ingredients/, modules/, pages/ (cs)
+│   ├── data/                   # YAML data pro výpočet, validovaná zod schématem
+│   ├── lib/calculator/         # čistý TypeScript výpočet, bez UI a bez I/O
+│   ├── components/Calculator/  # React ostrov, jediný JS na webu
+│   ├── i18n/                   # UI řetězce
+│   ├── layouts/
+│   └── pages/
+├── infra/
+│   ├── bootstrap/              # lokální state: API a state bucket
+│   └── main/                   # GCS state: Firebase, hosting site, doména, WIF
+├── .github/workflows/          # ci.yml, deploy.yml, preview.yml
+├── legacy/                     # původní Markdown, smaže se po migraci obsahu
+└── docs/superpowers/           # specs a plans
+```
+
+**Stránky:** úvod, míchačka, ingredience (výpis a detail), moduly, jak plnit
+kapsle, bezpečnost, o projektu.
+
+**Zásady:**
+
+- Výstup je čistě statický (`output: 'static'`). Žádný backend, databáze,
+  cookies ani analytika.
+- React se načítá jen na stránce míchačky (`client:load` pouze tam).
+- Stránky ingrediencí i kalkulačka čtou čísla ze stejného zdroje
+  (`src/data`), takže se nemůžou rozejít.
+- Konvence (konfigurace Astra, i18n routování, layouty, infra) se přebírají
+  z `jakubkriz_tech`, kde jsou ověřené.
+
+## 4. Datový model
+
+Data jsou v `src/data/*.yaml`. Při buildu je validuje zod schéma a build
+selže, pokud:
+
+- číslo nemá zdroj,
+- podíly kofeinu v základu nedávají součet 1 (s tolerancí 1e-9),
+- modul nebo základ odkazuje na neexistující ingredienci,
+- `caffeineMgPerG.min > caffeineMgPerG.max`.
+
+```ts
+type Source = {
+  title: string
+  url: string
+  publisher: 'EFSA' | 'EU' | 'EMA' | 'PubMed' | 'CZ' | 'other'
+  accessed: string // ISO date
+}
+
+type Ingredient = {
+  id: string                          // 'matcha', 'guarana', 'caffeine_anhydrous', 'beetroot', ...
+  role: 'caffeine_source' | 'filler' | 'module_active'
+  caffeineMgPerG?: { min: number; max: number }
+  bulkDensityGPerMl: number
+  sources: Source[]                   // nejméně jeden
+}
+
+type Base = {                         // kofeinový základ
+  id: string
+  caffeineShare: { ingredient: string; share: number }[]  // součet = 1
+  sources: Source[]
+}
+
+type Module = {                       // volitelný doplněk s pevnou dávkou
+  id: string                          // 'b_vitamins', 'ginseng', 'bacopa', ...
+  ingredients: { ingredient: string; mgPerServing: number }[]
+  limits: { nrvPercent?: number; ulMgPerDay?: number }
+  contraindications: ScreeningFlag[]
+  sources: Source[]
+}
+
+type CapsuleSize = { id: '0' | '00'; volumeMl: number }  // 0,68 a 0,95 ml
+
+type ScreeningFlag =
+  | 'pregnancy_or_breastfeeding'
+  | 'under_18'
+  | 'heart_or_blood_pressure'
+  | 'medication'
+```
+
+**WHO DDD se už nepoužívá.** Je to metrika pro léčiva. Místo ní platí
+referenční hodnoty příjmu podle přílohy XIII nařízení (EU) 1169/2011 (NRV)
+a horní limity EFSA (UL). Například u vitaminu B6 je UL podle EFSA (2023)
+12 mg/den, zatímco staré DDD uvádělo 160 mg.
+
+Poměry v základu a dávky modulů v tomto dokumentu **nejsou**. Určí je rešerše
+obsahu (sekce 6) a před zapsáním do dat je schválí vlastník projektu.
+
+## 5. Výpočet
+
+Výpočet je čistá funkce `calculate(input, data): Result | Blocked`.
+
+```ts
+type Input = {
+  weightKg: number                    // 40–150
+  mode: 'light' | 'balanced' | 'max'
+  tolerance: 'low' | 'normal'
+  screening: ScreeningFlag[]          // zaškrtnuté příznaky
+  baseId: string
+  moduleIds: string[]
+  capsuleSize: '0' | '00'
+  batchServings: number               // 10–200
+}
+```
+
+### 5.1 Kroky
+
+1. **Bezpečnostní filtr.** Když je `screening` neprázdný, výsledek je
+   `Blocked` s důvody. Náhradní varianta se nenabízí.
+2. **Validace vstupů.** Hodnoty mimo rozsah nebo `NaN` skončí chybou
+   validace, výpočet nikdy nepoběží s neplatným vstupem.
+3. **Cílový kofein na dávku:**
+   `target = min(MG_PER_KG[mode] × weightKg × TOLERANCE[tolerance], 200)`
+   - `MG_PER_KG = { light: 1.0, balanced: 1.75, max: 3.0 }`
+   - `TOLERANCE = { low: 0.7, normal: 1.0 }`, tedy tolerance dávku nikdy
+     nezvyšuje.
+4. **Rozpočet do zdrojů:** pro každý zdroj v základu
+   `mass_i = target × share_i / caffeineMgPerG_i.max`.
+   Počítá se s **horní mezí** obsahu kofeinu, takže skutečný kofein je
+   ≤ `target` a strop se nepřekročí ani u suroviny s nejsilnějším obsahem.
+5. **Moduly:** připočtou se pevné `mgPerServing`. Kontroluje se, že
+   `mgPerServing × maxServingsPerDay ≤ ulMgPerDay`. Když ne, sníží se
+   `maxServingsPerDay` (viz krok 7).
+6. **Kapsle:**
+   - `activeVolume = Σ mass / bulkDensity`
+   - `capsulesPerServing = ceil(activeVolume / (capsule.volumeMl × 0.9))`.
+     Když vyjde víc než 3, výsledek je chyba s doporučením větší kapsle nebo
+     méně modulů.
+   - Zbytek objemu `capsulesPerServing × volume × 0.9 − activeVolume` vyplní
+     plnidlo (červená řepa), takže všechny kapsle jsou stejně plné.
+7. **Denní limit:**
+   `maxServingsPerDay = min(floor(400 / actualCaffeineMax), limity UL modulů)`
+   a vždy nejméně 1, jinak výpočet skončí chybou.
+8. **Výstup:**
+   - složení jedné kapsle v mg,
+   - kofein na dávku jako rozsah min–max (podle `caffeineMgPerG.min/max`),
+   - vážicí seznam šarže v g zaokrouhlený na 0,01 g,
+   - `maxServingsPerDay`,
+   - varování: u `max` vždy, dále při denním limitu menším než 2 dávky
+     a připomínka postupného ředění.
+
+### 5.2 Orientační hodnoty kofeinu
+
+| Hmotnost | light | balanced | max |
+|---|---|---|---|
+| 55 kg | 55 mg | 96 mg | 165 mg |
+| 80 kg | 80 mg | 140 mg | 200 mg (strop) |
+
+## 6. Obsah a bezpečnost
+
+### 6.1 Migrace starého obsahu
+
+- Původní Markdown se přesune do `legacy/` a nic se z něj nepřevezme bez
+  ověření.
+- Každá ingredience a každý modul projde rešerší ve zdrojích EFSA, EMA HMPC
+  (monografie bylin) a recenzní studie na PubMed. Výsledkem je:
+  - popis v neutrálním jazyce bez zdravotních tvrzení. Použít se smí jen
+    tvrzení schválená v registru EU podle nařízení (ES) 1924/2006, jinak
+    formulace typu „studie zkoumaly…“ s citací,
+  - čísla výhradně v `src/data` se zdrojem,
+  - kontraindikace a interakce.
+- Ingredience, kterou se nepodaří ověřit, na web nejde.
+- U gotu koly (*Centella asiatica*) a brahmi (*Bacopa monnieri*) se před
+  zařazením prověří jejich status ve vyhlášce č. 58/2018 Sb.
+
+### 6.2 Bezpečnost
+
+- Stránka **Bezpečnost** obsahuje limity EFSA, příznaky předávkování
+  kofeinem, kdy vyhledat lékaře a kontakt na Toxikologické informační
+  středisko (224 919 293).
+- Kalkulačka nic nespočítá, dokud uživatel nepotvrdí upozornění
+  „orientační nástroj, nejde o lékařskou radu“.
+- Varování v režimu `max` nejde skrýt.
+- Návod na plnění kapslí popisuje **postupné ředění** čistého kofeinu (nejdřív
+  s malým množstvím matchy, pak postupně dál) a doporučuje váhu s přesností
+  0,01 g. Bez toho hrozí kapsle s násobnou dávkou.
+
+### 6.3 Ostatní
+
+- **Licence:** kód MIT, obsah CC BY-SA 4.0.
+- **Vynecháno (YAGNI):** 3D modely, pillboxy a etikety, které starý README
+  sliboval. Nikdy neexistovaly a dají se přidat později.
+- **Vizuál:** paleta z `brainzap-app` (`#16d90c`, `#1b1117`, `#f7efed`,
+  `#e9b6c2`, `#c497a4`) a obrázek na pozadí převedený do WebP. Detailní
+  vzhled se řeší až v implementaci.
+
+## 7. Testování
+
+- **Výpočet (Vitest):**
+  - tabulkové testy proti ručně spočtené tabulce, kterou schválí vlastník
+    projektu,
+  - property-based testy (fast-check), které pro libovolné validní vstupy
+    ověřují:
+    - kofein na dávku ≤ 200 mg a ≤ 3 mg/kg,
+    - `maxServingsPerDay × kofein ≤ 400 mg`,
+    - režimy jsou seřazené light ≤ balanced ≤ max,
+    - tolerance `low` dávku nikdy nezvýší,
+    - neprázdný screening vždy vrátí `Blocked`,
+    - objem se vejde do kapslí,
+    - žádná hmotnost není záporná,
+  - hraniční hodnoty: 40 a 150 kg, neplatné vstupy a přetečení na víc než
+    3 kapsle.
+- **Data:** zod validace při buildu (sekce 4).
+- **UI kalkulačky (Testing Library):** bez potvrzení upozornění se nic
+  nespočítá, blokace je vidět a varování u `max` je vždy zobrazené.
+- **Web:** `astro check`, build, kontrola odkazů (lychee) a Playwright smoke
+  test na produkčním buildu (úvod, výpočet v kalkulačce, bezpečnost).
+- **CI (`ci.yml`, na každý PR):** lint, check, testy, build, kontrola odkazů,
+  smoke test a gitleaks. Na závislosti běží Dependabot, verze jsou pinnuté
+  a lockfile zamčený.
+
+## 8. Infrastruktura a nasazení
+
+Vzor se přebírá z `jakubkriz_tech/infra`.
+
+**`infra/bootstrap`** (lokální state, spouští se jednou ručně):
+- zapne API: Firebase, Firebase Hosting, IAM, IAM Credentials, STS a Cloud
+  Resource Manager,
+- vytvoří bucket `brainzup-tfstate` (EU, versioning, uniform access).
+
+**`infra/main`** (GCS state):
+- `google_firebase_project` pro `brainzup`,
+- `google_firebase_hosting_site` s ID `brainzap`. Když je ID obsazené, použije
+  se `brainzap-web`,
+- `google_firebase_hosting_custom_domain` pro `brainzap.cybrainia.cz`,
+- WIF pool a provider s `attribute_condition` omezenou na
+  `ceskytunak/brainzap`,
+- service account `gha-hosting-deploy` bez klíčů, jen s rolemi
+  `roles/firebasehosting.admin` a `roles/serviceusage.serviceUsageConsumer`
+  (přidávané po jedné, žádné autoritativní IAM politiky).
+
+**Změna v repu `jakubkriz_tech`** (samostatný PR): do `infra/main/dns.tf`
+přibydou TXT pro ověření, který Firebase vyžaduje, a záznam `brainzap` CNAME
+`<site>.web.app.`. Předtím se podle komentáře v souboru sníží TTL.
+
+**GitHub Actions:**
+- `ci.yml` na PR,
+- `preview.yml` nasadí na PR dočasný preview kanál Firebase Hosting,
+- `deploy.yml` na push do `main`: build, WIF, `firebase deploy`, s environment
+  `production` a povinným schválením. Akce jsou pinnuté na SHA.
+
+**`firebase.json`:** `cleanUrls` a bezpečnostní hlavičky převzaté z cybrainia
+(CSP bez `'unsafe-inline'`: `'self'` plus sha256 hashe inline skriptů, kterými Astro hydratuje ostrov kalkulačky; HSTS, nosniff, Referrer-Policy, frame-ancestors none).
+
+**Pořadí spuštění:** bootstrap, main, PR s DNS v `jakubkriz_tech`, vydání
+certifikátu a pak první deploy. Repo `brainzap-app` se archivuje (bez mazání)
+až po spuštění webu.
+
+## 9. Mimo rozsah
+
+- prodej, objednávky a platby,
+- uživatelské účty a ukládání výsledků,
+- anglická verze (i18n je připravené, překlad přijde později),
+- volné míchání ingrediencí bez pevného základu,
+- 3D modely a tiskové podklady,
+- analytika a sběr zpětné vazby na webu (zpětná vazba jde přes GitHub
+  issues).
+
+## 10. Otevřené body pro implementaci
+
+1. Konkrétní poměry kofeinového základu a dávky modulů určí rešerše
+   a schválí vlastník projektu (sekce 4 a 6.1).
+2. Status gotu koly a brahmi ve vyhlášce č. 58/2018 Sb. Pokud nejsou
+   povolené, modul se nevytvoří.
+3. Dostupnost ID hosting site `brainzap` ověří Terraform. Náhradní ID je
+   `brainzap-web`.
+
+## 11. Změny po implementaci plánu 1 (2026-12-06)
+
+- **CSP (sekce 8):** Astro hydratuje React ostrov dvěma inline skripty. CSP je
+  proto povoluje přesnými sha256 hashi, ne přes `'unsafe-inline'`. Hashe
+  počítá `npm run csp:hashes` a `npm run csp:check` zastaví CI i nasazení,
+  když přestanou sedět (např. po upgradu Astra).
+- **Lint v CI (sekce 7):** roli lintu plní `astro check` se striktním
+  tsconfigem; ESLint se nepřidává, dokud nebude potřeba.
+- **Limity modulů (sekce 4):** UL je u každé ingredience
+  (`ingredients[].ulMgPerDay`), pole `nrvPercent` vypadlo.
+- **Produkční pojistka:** běží jako Astro integrace při každém buildu,
+  nezávisle na tom, co stránky importují. Neplatná hodnota
+  `BRAINZAP_REQUIRE_APPROVED` build zastaví.
+- **Obrázek na pozadí (sekce 6.3):** zatím není; přesouvá se do plánu 2
+  spolu s ostatním obsahem.
+

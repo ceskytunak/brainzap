@@ -1,0 +1,7 @@
+- id: easy
+  name: { cs: Easy }
+  filler: beetroot
+  caffeineShare:
+    - { ingredient: caffeine_anhydrous, share: 1 }
+  status: draft
+  sources: []

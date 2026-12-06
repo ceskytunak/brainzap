@@ -1,0 +1,37 @@
+/* Palette carried over from brainzap-app (README style guide, 2023). */
+:root {
+  --bz-paper: #f7efed;
+  --bz-ink: #1b1117;
+  --bz-zap: #16d90c;
+  --bz-rose: #e9b6c2;
+  --bz-mauve: #c497a4;
+  --bz-warn: #b3261e;
+  --bz-max-width: 46rem;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.6;
+  color: var(--bz-ink);
+  background: var(--bz-paper);
+}
+* { box-sizing: border-box; }
+:focus-visible { outline: 3px solid var(--bz-ink); outline-offset: 2px; }
+.site-header :focus-visible, .skip-link:focus-visible { outline-color: var(--bz-zap); }
+.skip-link { position: absolute; left: 0.5rem; top: 0.5rem; padding: 0.5rem 1rem; background: var(--bz-ink); color: var(--bz-paper); transform: translateY(-200%); }
+.skip-link:focus { transform: none; z-index: 10; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; width: 100%; max-width: var(--bz-max-width); margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+a { color: inherit; text-decoration-color: var(--bz-zap); text-decoration-thickness: 2px; }
+.site-header { background: var(--bz-ink); color: var(--bz-paper); }
+.site-header nav { max-width: var(--bz-max-width); margin: 0 auto; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.site-header .brand { font-weight: 700; color: var(--bz-zap); text-decoration: none; margin-right: auto; }
+.site-header a[aria-current='page'] { text-decoration-color: var(--bz-rose); font-weight: 700; }
+.site-footer { border-top: 1px solid var(--bz-mauve); padding: 1rem; text-align: center; font-size: 0.875rem; }
+.draft-banner { background: var(--bz-warn); color: #fff; padding: 0.5rem 1rem; text-align: center; font-weight: 600; margin: 0; }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; }
+th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--bz-mauve); }
+td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+fieldset { border: 1px solid var(--bz-mauve); border-radius: 0.5rem; margin: 0 0 1rem; }
+.calc-form label, .calc-form fieldset label { display: block; margin: 0.35rem 0; }
+.calc-form input[type='text'], .calc-form input[type='number'], .calc-form select { display: block; margin-top: 0.25rem; padding: 0.4rem; font: inherit; }
+button { font: inherit; padding: 0.6rem 1.2rem; border: 0; border-radius: 0.5rem; background: var(--bz-ink); color: var(--bz-zap); cursor: pointer; }
+.calc-warning, .calc-blocked, .calc-invalid, .calc-unfeasible { border-left: 4px solid var(--bz-warn); background: #fff; padding: 0.75rem 1rem; }

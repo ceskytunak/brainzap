@@ -1,0 +1,23 @@
+---
+import { DEFAULT_LOCALE } from '../i18n/config';
+import { t, type UiKey } from '../i18n/ui';
+
+const locale = DEFAULT_LOCALE;
+const links: { href: string; key: UiKey }[] = [
+  { href: '/michacka', key: 'nav.calculator' },
+  { href: '/ingredience', key: 'nav.ingredients' },
+  { href: '/moduly', key: 'nav.modules' },
+  { href: '/jak-plnit-kapsle', key: 'nav.howto' },
+  { href: '/bezpecnost', key: 'nav.safety' },
+  { href: '/o-projektu', key: 'nav.about' },
+];
+const current = Astro.url.pathname.replace(/\/$/, '');
+---
+<header class="site-header">
+  <nav aria-label={t(locale, 'a11y.mainNav')}>
+    <a class="brand" href="/">{t(locale, 'site.name')}</a>
+    {links.map(({ href, key }) => (
+      <a href={href} aria-current={current === href || current.startsWith(`${href}/`) ? 'page' : undefined}>{t(locale, key)}</a>
+    ))}
+  </nav>
+</header>

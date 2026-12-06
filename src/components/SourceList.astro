@@ -1,0 +1,19 @@
+---
+import type { Source } from '../data/schema';
+import { DEFAULT_LOCALE, LOCALE_TAGS } from '../i18n/config';
+import { t } from '../i18n/ui';
+interface Props { sources: Source[] }
+const { sources } = Astro.props;
+const locale = DEFAULT_LOCALE;
+const date = new Intl.DateTimeFormat(LOCALE_TAGS[locale], { dateStyle: 'medium', timeZone: 'UTC' });
+---
+{sources.length > 0 && (
+  <section>
+    <h2>{t(locale, 'sources.title')}</h2>
+    <ol>
+      {sources.map((s) => (
+        <li><a href={s.url}>{s.title}</a> ({s.publisher}, {t(locale, 'sources.cited')} {date.format(new Date(s.accessed))})</li>
+      ))}
+    </ol>
+  </section>
+)}
