@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-// @ts-expect-error plain Node module without type declarations
 import { collectHashes } from '../scripts/csp-hashes.mjs';
 
 const dist = resolve('dist');
@@ -10,7 +9,7 @@ const types: Record<string, string> = {
 };
 
 function policy(withHashes: boolean): string {
-  const h = collectHashes(dist) as { script: string[]; style: string[] };
+  const h = collectHashes(dist);
   const s = withHashes ? ` ${h.script.join(' ')}` : '';
   const c = withHashes ? ` ${h.style.join(' ')}` : '';
   return `default-src 'self'; script-src 'self'${s}; style-src 'self'${c}; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`;
