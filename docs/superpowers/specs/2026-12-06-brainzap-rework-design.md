@@ -340,3 +340,49 @@ až po spuštění webu.
 - **Obrázek na pozadí (sekce 6.3):** zatím není; přesouvá se do plánu 2
   spolu s ostatním obsahem.
 
+
+## 12. Změny z plánu 2: ženšen v základu a vlastní koncentrace (2026-12-06)
+
+Rozhodnutí vlastníka po rešerši právního statusu (`docs/research/legal-status.md`).
+
+### 12.1 Ženšen je součást základu
+
+- Základ (`Base`) dostává pole `fixedActives: { ingredientId; mgPerServing }[]`.
+  Ženšen (`panax_ginseng`, sušený kořen) je v něm s **pevnou dávkou na dávku
+  směsi**, stejnou ve všech režimech (light, balanced, max). Kofein dál škáluje
+  s hmotností a režimem.
+- Konkrétní `mgPerServing` určí rešerše a schválí vlastník.
+- Denní strop: `ulMgPerDay` ingredience je 2000 mg sušeného kořene
+  (vyhláška č. 58/2018 Sb., příloha 1, řádek 9). Počet dávek za den se omezí
+  tak, aby ho ženšen nikdy nepřekročil (stejný mechanismus jako u modulů).
+- Ženšen zabírá objem kapsle. Plnidlo vyplňuje jen zbytek.
+
+### 12.2 Vlastní koncentrace podle obalu
+
+Uživatel může u vybraných surovin přepsat výchozí hodnotu údajem z obalu
+produktu, který si koupil. Výchozí hodnoty zůstávají běžné, snadno dostupné
+formy (čistý kofein, matcha, guaranový prášek ze semen, sušený kořen ženšenu).
+
+- **Zdroje kofeinu** (`caffeine_anhydrous`, `matcha`, `guarana`): obsah kofeinu
+  v % z obalu. Hodnota se bere **jako přesná**: nahradí rozpětí ze zdrojů,
+  takže min = max = % × 10 mg/g. Povolený rozsah je v datech u každé
+  ingredience (`caffeineOverridePercent: { min; max }`, např. kofein 90–100 %,
+  guarana 1–50 %, matcha 0,5–6 %).
+- **Ženšen:** poměr extraktu n:1 (DER) z obalu, výchozí 1:1 = sušený kořen.
+  Dávka i denní strop se počítají v ekvivalentu sušeného kořene: hmotnost
+  extraktu na dávku = `mgPerServing / n`. Povolený rozsah je
+  v datech (`extractRatioOverride: { min; max }`, např. 1–20).
+- Moduly, plnidlo a sypná hustota se přepisovat nedají.
+- Výsledek označí, které hodnoty jsou z obalu, a uvede větu: „Výsledek je
+  přesný jen tak, jak přesný je údaj na obalu.“
+- Všechny bezpečnostní limity (200 mg, 3 mg/kg, 400 mg, UL) platí pro
+  efektivní hodnoty včetně přepsaných. Varování o postupném ředění se
+  vyhodnocuje z efektivního obsahu (≥ 500 mg/g).
+- Property testy generují i přepsané hodnoty v povolených rozsazích.
+
+### 12.3 Dopad na plány
+
+Změny výpočtu, schématu a UI jdou do samostatného plánu
+`2026-12-06-brainzap-calculator-v2.md`, který navazuje na plán 1. Rešerše
+a schvalování dat (plán 2) pokračují souběžně. Hodnoty pro nová pole
+(`fixedActives`, rozsahy přepisu) dodá plán 2.
