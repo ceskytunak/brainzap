@@ -27,7 +27,7 @@
 - id: not_substitute
   scope: general
   kind: implementing
-  text: { cs: 'Doplňky stravy nejsou náhradou pestré stravy.' }
+  text: { cs: 'Směs nenahrazuje pestrou a vyváženou stravu.' }
   order: 30
   status: draft
   sources:

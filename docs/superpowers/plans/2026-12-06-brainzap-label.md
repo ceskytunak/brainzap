@@ -64,7 +64,7 @@
 |---|---|---|---|
 | caffeine_statement | caffeine | regulatory | obsahuje kofein – není vhodné pro děti a těhotné ženy |
 | dose_not_exceed | general | implementing | Nepřekračujte doporučené denní dávkování. |
-| not_substitute | general | implementing | Doplňky stravy nejsou náhradou pestré stravy. |
+| not_substitute | general | implementing | Směs nenahrazuje pestrou a vyváženou stravu. |
 | keep_from_children | storage | implementing | Ukládejte mimo dosah dětí. |
 | under_18 | general | monograph | Nevhodné pro osoby mladší 18 let. |
 | breastfeeding | general | monograph | Nevhodné pro kojící ženy. |
