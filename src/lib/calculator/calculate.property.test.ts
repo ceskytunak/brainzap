@@ -7,12 +7,13 @@ import type { CalculatorInput } from './types';
 describeSafetyProperties('fixture dataset', fixtureDataset);
 
 /**
- * The plain fixture's ULs never bind (2000 / 400 and 12 / 1.4 both exceed the ceiling of 3),
- * so the UL properties would pass without the UL loop. Here they bind at 2 servings a day.
+ * The plain fixture's ULs never bind at the ceiling of 3 servings (spec 14.4), so the UL properties
+ * would pass without the UL loop. Here they bind at 2 servings a day in max mode.
  */
 const bindingUls = structuredClone(fixtureDataset);
-bindingUls.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.ulMgPerDay = 800; // 800 / 400 → 2
-bindingUls.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!.ulMgPerDay = 2.8; // 2.8 / 1.4 → 2
+const bindingRecipe = bindingUls.bases.find((b) => b.id === 'easy')!.recipe;
+bindingRecipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.956 → 2
+bindingRecipe.find((e) => e.ingredient === 'vitamin_b6')!.ulMgPerDay = 8; // 8 / 3.785 → 2
 describeSafetyProperties('fixture with binding ULs', bindingUls);
 
 /** Guarana in the `easy` base needs a form choice too (spec 12.5), so the property covers a caffeine source (review F4). */
@@ -21,34 +22,37 @@ guaranaChoice.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = 
 describeSafetyProperties('fixture with a form choice for guarana', guaranaChoice);
 
 test('the guarana variant has a base that contains guarana', () => {
-  expect(guaranaChoice.bases.some((b) => b.caffeineShare.some((e) => e.ingredient === 'guarana'))).toBe(true);
+  expect(guaranaChoice.bases.some((b) => b.recipe.some((e) => e.ingredient === 'guarana'))).toBe(true);
 });
 
 describe('the fixture exercises the interesting paths', () => {
   // Guards against a fixture so small that the properties above pass vacuously.
-  test('it can produce both ok and too_many_capsules outcomes', () => {
-    const input: Omit<CalculatorInput, 'mode' | 'moduleIds' | 'capsuleSize'> = {
-      weightKg: 80,
-      tolerance: 'normal',
-      screening: [],
-      baseId: 'easy',
-      batchServings: 60,
-    };
-    expect(calculate({ ...input, mode: 'balanced', moduleIds: [], capsuleSize: '00' }, fixtureDataset).kind).toBe('ok');
-    expect(calculate({ ...input, mode: 'max', moduleIds: ['bacopa'], capsuleSize: '0' }, fixtureDataset).kind).toBe('unfeasible');
+  const input: CalculatorInput = {
+    weightKg: 80, mode: 'max', tolerance: 'normal', screening: [], baseId: 'easy', moduleIds: [], capsuleSize: '00', batchServings: 60,
+    confirmedDefaults: ['panax_ginseng'],
+  };
+  const reasons = (patch: Partial<CalculatorInput>) => {
+    const outcome = calculate({ ...input, ...patch }, fixtureDataset);
+    return outcome.kind === 'ok' ? outcome.result.reductionReasons : outcome.kind;
+  };
+  test('it can produce a full result and reductions for either reason', () => {
+    expect(reasons({})).toEqual([]);
+    expect(reasons({ weightKg: 50, tolerance: 'low' })).toEqual(['caffeine_cap']);
+    expect(reasons({ overrides: [{ ingredientId: 'matcha', caffeinePercent: 0.5 }] })).toEqual(['capsule_fill']);
   });
 });
 
 describe('the binding-UL variant really binds', () => {
-  // 40 kg light = 40 mg caffeine: caffeine alone allows the ceiling of 3 servings, the ULs only 2.
-  const light: CalculatorInput = { weightKg: 40, mode: 'light', tolerance: 'normal', screening: [], baseId: 'easy', moduleIds: [], capsuleSize: '00', batchServings: 60 };
-  const servings = (input: CalculatorInput) => {
-    const outcome = calculate(input, bindingUls);
+  const max: CalculatorInput = {
+    weightKg: 80, mode: 'max', tolerance: 'normal', screening: [], baseId: 'easy', moduleIds: [], capsuleSize: '00', batchServings: 60,
+    confirmedDefaults: ['panax_ginseng'],
+  };
+  const servings = (input: CalculatorInput, data = bindingUls) => {
+    const outcome = calculate(input, data);
     return outcome.kind === 'ok' ? outcome.result.maxServingsPerDay : outcome.kind;
   };
   test.each([
-    ['no UL', light, 3],
-    ['vitamin B6 UL', { ...light, moduleIds: ['b_vitamins'] }, 2],
-    ['ginseng UL', { ...light, baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] }, 2],
-  ])('%s', (_, input, expected) => expect(servings(input)).toBe(expected));
+    ['no binding UL (plain fixture)', max, fixtureDataset, 3],
+    ['ginseng and B6 ULs', max, bindingUls, 2],
+  ])('%s', (_, input, data, expected) => expect(servings(input, data)).toBe(expected));
 });

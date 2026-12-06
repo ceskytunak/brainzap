@@ -1,5 +1,5 @@
 import type { Dataset } from '../../data/schema';
-import { BATCH_SERVINGS, MG_PER_KG, TOLERANCE_FACTOR, WEIGHT_KG } from './constants';
+import { BATCH_SERVINGS, MODE_ACTIVE_FRACTION, TOLERANCE_FACTOR, WEIGHT_KG } from './constants';
 import type { CalculatorInput, IngredientOverride, InputError } from './types';
 
 const OVERRIDE_KEYS = ['ingredientId', 'caffeinePercent', 'extractRatio'] as const;
@@ -103,7 +103,7 @@ export function validateWithOverrides(
   // Ids must be strings before any lookup: an object with its own toString could otherwise validate
   // as one id and compute as another (review M2).
   const isString = (value: unknown): value is string => typeof value === 'string';
-  if (!isString(input.mode) || !Object.hasOwn(MG_PER_KG, input.mode)) errors.push({ field: 'mode', code: 'unknown_id' });
+  if (!isString(input.mode) || !Object.hasOwn(MODE_ACTIVE_FRACTION, input.mode)) errors.push({ field: 'mode', code: 'unknown_id' });
   if (!isString(input.tolerance) || !Object.hasOwn(TOLERANCE_FACTOR, input.tolerance)) {
     errors.push({ field: 'tolerance', code: 'unknown_id' });
   }
@@ -112,12 +112,9 @@ export function validateWithOverrides(
     errors.push({ field: 'capsuleSize', code: 'unknown_id' });
   }
 
-  if (!Array.isArray(input.moduleIds)) {
+  // Modules are not offered in v3 (spec 14.5): a full capsule has no room for them.
+  if (!Array.isArray(input.moduleIds) || input.moduleIds.length > 0) {
     errors.push({ field: 'moduleIds', code: 'unknown_id' });
-  } else if (input.moduleIds.some((id) => !data.modules.some((m) => m.id === id))) {
-    errors.push({ field: 'moduleIds', code: 'unknown_id' });
-  } else if (new Set(input.moduleIds).size !== input.moduleIds.length) {
-    errors.push({ field: 'moduleIds', code: 'duplicate' });
   }
 
   /** One error per (field, code, ingredient); the id is attached only when the input named one as a string. */
@@ -128,9 +125,7 @@ export function validateWithOverrides(
   };
 
   const base = data.bases.find((b) => b.id === input.baseId);
-  const inBase = new Set(
-    base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : [],
-  );
+  const inBase = new Set(base ? base.recipe.map((e) => e.ingredient) : []);
   const formChoiceIds = data.ingredients.filter((i) => i.formChoiceRequired === true && inBase.has(i.id)).map((i) => i.id);
 
   const overridden = new Set<string>();

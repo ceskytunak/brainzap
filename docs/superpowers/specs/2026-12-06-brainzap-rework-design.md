@@ -128,7 +128,7 @@ type Module = {                       // volitelný doplněk s pevnou dávkou
   sources: Source[]
 }
 
-type CapsuleSize = { id: '0' | '00'; volumeMl: number }  // 0,68 a 0,95 ml
+type CapsuleSize = { id: '00'; volumeMl: number; fillMg: number }  // v3 (§14): jen 00, 0,95 ml, 600 mg
 
 type ScreeningFlag =
   | 'pregnancy_or_breastfeeding'
@@ -157,7 +157,7 @@ type Input = {
   screening: ScreeningFlag[]          // zaškrtnuté příznaky
   baseId: string
   moduleIds: string[]
-  capsuleSize: '0' | '00'
+  capsuleSize: '00'
   batchServings: number               // 10–200
 }
 ```
@@ -425,3 +425,116 @@ vnitřní užití kvůli hepatotoxicitě).
   Třetí možnost výsledek nespočítá a vysvětlí, že takový výrobek nelze bezpečně dávkovat.
 - **Údaj z obalu nikdy nesníží předpokládaný obsah kofeinu pod výchozí maximum.** Pokud hodnota z obalu leží uvnitř zdrojovaného rozsahu suroviny, počítá se s horní mezí rozsahu (výchozí cesta). Hodnota mimo rozsah znamená nestandardní výrobek a bere se jako přesná. Výchozí rozsah se v popisku zobrazuje nejvýše do 100 %.
 - §12.1: pole se v datech jmenuje `ingredient`, ne `ingredientId`. §12.2: povolený poměr extraktu ženšenu je 1–7 (rozhodnutí vlastníka).
+
+## 13. Štítek směsi (2026-12-06)
+
+Vedle formuláře kalkulačky (na mobilu pod ním) je panel se štítkem pro
+domácí směs. Uživatel ho může vytisknout.
+
+### 13.1 Chování
+- Formulář při každé změně potichu spustí `calculate`. Štítek se ukáže jen pro
+  výsledek `ok`. Pro neúplný, neplatný, zablokovaný nebo neproveditelný vstup
+  panel zobrazí „Vyplňte formulář a štítek se objeví zde.“ Nikdy neukazuje
+  dávku z předchozího stavu.
+- Sekce výsledku pod formulářem a tlačítko „Spočítat směs“ se nemění: úprava
+  vstupu dál maže zobrazený výsledek a fokus se dál přesouvá na nadpis výsledku.
+- Panel nemá aria-live. Neustále hlášené změny by čtečku obrazovky zahltily.
+  Pro čtečku je určen výsledek po stisku tlačítka.
+
+### 13.2 Obsah
+- Hlavička: „Domácí kofeinová směs – není určeno k prodeji ani předání“.
+  Označení „doplněk stravy“ se nepoužívá, protože výrobek se neuvádí na trh.
+- Složení jedné dávky: každá složka v mg (filler i aktivní látky), u pevných
+  složek s extraktem i ekvivalent sušeného kořene. Kofein na dávku v mg.
+  Počet kapslí na dávku a nejvyšší počet dávek denně.
+- Údaje z obalu, pokud byly zadány, s větou o přesnosti z §12.2.
+- Varování:
+  - obecná, vždy úplná sada: těhotenství a kojení, osoby do 18 let,
+    srdce a krevní tlak, léky, vřed a štítná žláza;
+  - u složek a modulů podle složení, např. ženšen: cukrovka a nejvýše
+    3 měsíce užívání.
+  - Kde existuje zákonné znění (vyhláška č. 58/2018 Sb., nařízení (EU)
+    č. 1169/2011 příl. III, směrnice 2002/46/ES), použije se doslovně.
+- Prázdné řádky „Vyrobeno dne: ____“ a „Spotřebujte do: ____“.
+- Štítek neobsahuje žádná zdravotní tvrzení.
+
+### 13.3 Data a architektura
+- `src/data/warnings.yaml`: každé varování má `id`, `scope`
+  (`general` | `ingredient:<id>` | `module:<id>`), text `{ cs }`, `sources`
+  a `status`. Neschválené varování zastaví produkční build stejně jako
+  ostatní data.
+- `src/lib/label/buildLabel.ts`: čistá funkce `(input, result, dataset) →
+  LabelModel`. Neobsahuje React ani DOM.
+- `LabelPreview.tsx`: vykreslí model. Tlačítko „Vytisknout štítek“ volá
+  `window.print()`. Tiskový styl skryje vše kromě štítku ve formátu A6.
+  Nepřidává se žádná knihovna ani výjimka v CSP.
+
+### 13.4 Testy
+- Jednotkové testy `buildLabel`, mimo jiné že obecná sada varování je vždy
+  úplná.
+- Property test: štítek existuje jen pro výsledek `ok` a jeho čísla odpovídají
+  výsledku.
+- Komponentový test živé aktualizace a e2e test tisku.
+- Test, že produkční brána odmítne varování ve stavu draft.
+
+## 14. Model v3: pevná receptura na kapsli (2026-12-06)
+
+Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje výpočet cíle v mg/kg z §5 a §12.1. Validace, údaje z obalu (§12.2, §12.6), volba formy (§12.5) a štítek (§13) zůstávají.
+
+### 14.1 Dávka a kapsle
+- Jedna dávka je **jedna kapsle 00**, užívaná **nejvýše 3× denně**.
+- Kapsle 00 pojme **600 mg** prášku (`capsule.fillMg`, praxe vlastníka). Kapsle 0 se nenabízí.
+- Sypná hustota se pro výpočet nepoužívá. Rešerše hustot zůstává jako podklad.
+
+### 14.2 Receptura
+- Základ (`base.recipe`) obsahuje **referenční množství účinných látek** na jednu dávku. Množství se vztahuje k výchozí formě každé suroviny. Hodnoty jsou převzaté od vlastníka; B6 je snížen na 4 mg a B3 je nikotinamid.
+
+  | Složka | mg |
+  |---|---|
+  | matcha | 220 |
+  | ženšen (sušený kořen) | 150 |
+  | guarana | 130 |
+  | kofein bezvodý | 100 |
+  | nikotinamid | 30 |
+  | B6 (pyridoxin) | 4 |
+
+- **Plná kapsle (režim max).** Všechny složky se vynásobí koeficientem `s = 600 / součet výchozích hmotností` (= 600 / 634 = 0,946372). Výchozí formy pak přesně zaplní kapsli.
+- **Režimy** určují podíl účinné směsi v kapsli. Zbytek kapsle doplní řepa.
+
+  | Režim | Podíl účinné směsi | Řepa |
+  |---|---|---|
+  | max | 1,0 | 0 |
+  | balanced | 0,8 | 20 % |
+  | light | 0,5 | 50 % |
+
+- **Údaje z obalu nemění dávku účinné látky, jen hmotnost prášku.**
+  - U kofeinových zdrojů zůstává stejné množství kofeinu (při horní mezi obsahu). Hmotnost prášku je `dávka kofeinu / efektivní obsah`.
+  - U ženšenu se n:1 extraktem zůstává stejný ekvivalent kořene a hmotnost je kořen / n.
+  - Uvolněné místo doplní řepa. Údaj z obalu tak nikdy nezvýší dávku (§12.6).
+
+### 14.3 Hmotnost a snášenlivost: bezpečnostní kontrola
+- Kofein v dávce (horní mez) musí být ≤ 200 mg a ≤ 3 mg/kg × faktor snášenlivosti (běžná 1,0, nízká 0,7).
+- **Automatické snížení (vlastník, 2026-12-06).** Když zvolený režim překročí limit kofeinu nebo se směs nevejde do kapsle (např. u kofeinu s nižší čistotou podle obalu), kalkulačka nekončí chybou. Plynule sníží podíl účinné směsi na největší hodnotu, která všechno splní:
+  `f = min(podíl režimu, fillMg / M₁, limit / C₁)`. Zde M₁ je hmotnost účinné směsi a C₁ horní mez kofeinu při podílu 1 (se zadanými údaji z obalu) a limit = min(200, 3 × faktor snášenlivosti × kg).
+  - Zbytek kapsle doplní řepa. Hmotnosti i dávky se mění lineárně s f.
+  - Výsledek i štítek uvedou: „Upraveno: X % účinné směsi místo Y % (důvod: limit kofeinu na dávku / objem kapsle). Skutečný podíl se zaokrouhluje dolů na 0,1 %; když by se rovnal požadovanému, text uvede „těsně pod Y %“.“ Výsledek nabídne i nejbližší slabší režim, pokud existuje.
+  - Při minimální hmotnosti 40 kg je vždy f > 0, takže výsledek se vždy spočítá.
+- Pod 60 kg kalkulačka doporučí light. Jde jen o upozornění, výpočet nezablokuje.
+- Počet dávek denně je `min(3, ⌊400 / kofein na dávku⌋, ⌊UL / dávka⌋ pro každou složku s limitem)`.
+  - Ženšen: UL 2000 mg kořene.
+  - B6: 12 mg (EFSA 2023).
+  - Nikotinamid: 900 mg (SCF/EFSA).
+
+### 14.4 Ručně spočítané hodnoty (výchozí formy, zdrojované rozsahy obsahu kofeinu: bezvodý 985–1015, matcha 13,27–51,8, guarana 11–60 mg/g)
+
+| Režim | matcha | ženšen | guarana | kofein bezv. | nikotinamid | B6 | řepa | kofein min–max | min. kg (běžná / nízká) | dávek/den |
+|---|---|---|---|---|---|---|---|---|---|---|
+| max | 208,202 | 141,956 | 123,028 | 94,637 | 28,391 | 3,785 | 0 | 97,33–114,22 | 38,1 / 54,4 | 3 |
+| balanced | 166,562 | 113,565 | 98,423 | 75,710 | 22,713 | 3,028 | 120 | 77,87–91,38 | 30,5 / 43,5 | 3 |
+| light | 104,101 | 70,978 | 61,514 | 47,319 | 14,196 | 1,893 | 300 | 48,67–57,11 | 19,0 / 27,2 | 3 |
+
+B12 vyřazen (vlastník, 2026-12-06): 9 µg na kapsli nelze doma navážit. B6 je čistý pyridoxin; 3 × 3,785 mg = 11,36 mg/den ≤ UL 12 mg.
+
+### 14.5 Moduly
+- Volitelné moduly (bacopa) se ve v3 nenabízejí. Do plné kapsle 00 se nevejdou. Návrat modulů je samostatné rozhodnutí.
+- Owner decision 2026-12-07: bacopa is out of the project permanently (like B12); no modules are offered.

@@ -1,110 +1,329 @@
 import { describe, expect, test } from 'vitest';
 import { fixtureDataset } from './__fixtures__/dataset';
 import { calculate, maxWholeUnits } from './calculate';
-import { FILL_FACTOR, MG_PER_KG } from './constants';
-import type { CalculatorInput, CalculatorResult, IngredientOverride } from './types';
+import type { CalculatorInput, CalculatorResult, IngredientOverride, Mode } from './types';
 
+// The fixture's `easy` base is the spec 14 recipe; ginseng needs an explicit form choice (spec 12.5).
 const baseInput: CalculatorInput = {
   weightKg: 80,
-  mode: 'balanced',
+  mode: 'max',
   tolerance: 'normal',
   screening: [],
   baseId: 'easy',
   moduleIds: [],
   capsuleSize: '00',
   batchServings: 100,
+  confirmedDefaults: ['panax_ginseng'],
 };
 
-function ok(input: Partial<CalculatorInput>): CalculatorResult {
-  const outcome = calculate({ ...baseInput, ...input }, fixtureDataset);
+function ok(input: Partial<CalculatorInput>, data = fixtureDataset): CalculatorResult {
+  const outcome = calculate({ ...baseInput, ...input }, data);
   if (outcome.kind !== 'ok') throw new Error(`expected ok, got ${JSON.stringify(outcome)}`);
   return outcome.result;
 }
 
 const mgOf = (r: CalculatorResult, id: string) => r.perServing.find((a) => a.ingredientId === id)?.mg;
+const gramsOf = (r: CalculatorResult, id: string) => r.batch.find((b) => b.ingredientId === id)?.grams;
+const totalMg = (r: CalculatorResult) => r.perServing.reduce((sum, a) => sum + a.mg, 0);
 
-describe('calculate: worked example (80 kg, balanced, normal tolerance, 00, no modules)', () => {
-  // Expected values computed by hand from the fixture data, not from this code:
-  // target 1.75 × 80 = 140 mg; anhydrous 140 × 0.9 / 1015 g; matcha 140 × 0.05 / 35 g; guarana 140 × 0.05 / 60 g.
-  const r = ok({});
+/*
+ * Spec 14.4, computed independently in Python (not from this code): s = 600 / 634 = 0.946372,
+ * mass = recipe mg × s × fraction (max 1, balanced 0.8, light 0.5), beetroot fills the rest.
+ * Caffeine max/min at 1015/985 (anhydrous), 51.8/13.27 (matcha), 60/11 (guarana) mg/g.
+ * The 3-decimal caffeine values are the same computation, the table prints 2 decimals.
+ */
+const SPEC_14_4: Record<Mode, {
+  matcha: number; ginseng: number; guarana: number; anhydrous: number; nicotinamide: number; b6: number;
+  beetroot: number; caffeineMin: number; caffeineMax: number; servings: number;
+}> = {
+  max: { matcha: 208.202, ginseng: 141.956, guarana: 123.028, anhydrous: 94.637, nicotinamide: 28.391, b6: 3.785, beetroot: 0, caffeineMin: 97.334, caffeineMax: 114.223, servings: 3 },
+  balanced: { matcha: 166.562, ginseng: 113.565, guarana: 98.423, anhydrous: 75.710, nicotinamide: 22.713, b6: 3.028, beetroot: 120, caffeineMin: 77.867, caffeineMax: 91.379, servings: 3 },
+  light: { matcha: 104.101, ginseng: 70.978, guarana: 61.514, anhydrous: 47.319, nicotinamide: 14.196, b6: 1.893, beetroot: 300, caffeineMin: 48.667, caffeineMax: 57.112, servings: 3 },
+};
+/** The table's own 2-decimal caffeine column. */
+const SPEC_14_4_CAFFEINE_2DP: Record<Mode, [number, number]> = { max: [97.33, 114.22], balanced: [77.87, 91.38], light: [48.67, 57.11] };
 
-  test('caffeine target', () => expect(r.caffeineTargetMg).toBeCloseTo(140, 9));
-  test('masses per serving', () => {
-    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(124.1379, 3);
-    expect(mgOf(r, 'matcha')).toBeCloseTo(200, 6);
-    expect(mgOf(r, 'guarana')).toBeCloseTo(116.6667, 3);
+describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table, %s mode (80 kg, normal, default forms, 00)', (mode) => {
+  const r = ok({ mode });
+  const row = SPEC_14_4[mode];
+
+  test('every mass per serving to 3 decimals', () => {
+    expect(mgOf(r, 'matcha')).toBeCloseTo(row.matcha, 3);
+    expect(mgOf(r, 'panax_ginseng')).toBeCloseTo(row.ginseng, 3);
+    expect(mgOf(r, 'guarana')).toBeCloseTo(row.guarana, 3);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(row.anhydrous, 3);
+    expect(mgOf(r, 'nicotinamide')).toBeCloseTo(row.nicotinamide, 3);
+    expect(mgOf(r, 'vitamin_b6')).toBeCloseTo(row.b6, 3);
   });
-  test('caffeine range uses the lower content bound for min and hits the target at max', () => {
-    expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
-    expect(r.caffeinePerServingMg.min).toBeCloseTo(129.1925, 3);
+  test('the beetroot filler', () => expect(mgOf(r, 'beetroot')).toBeCloseTo(row.beetroot, 3));
+  test('caffeine min and max per serving', () => {
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(row.caffeineMin, 3);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(row.caffeineMax, 3);
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(SPEC_14_4_CAFFEINE_2DP[mode][0], 2);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(SPEC_14_4_CAFFEINE_2DP[mode][1], 2);
   });
-  test('two 00 capsules, the rest filled with beetroot', () => {
-    expect(r.capsulesPerServing).toBe(2);
-    expect(mgOf(r, 'beetroot')).toBeCloseTo(327.1913, 3);
-    expect(r.perCapsule.find((a) => a.ingredientId === 'matcha')?.mg).toBeCloseTo(100, 6);
+  test('servings per day', () => expect(r.maxServingsPerDay).toBe(row.servings));
+  test('one capsule per serving, filled to exactly 600 mg', () => {
+    expect(r.capsulesPerServing).toBe(1);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.batchCapsules).toBe(100);
   });
-  test('batch of 100 servings, caffeine rounded down to 0.01 g', () => {
-    expect(r.batchCapsules).toBe(200);
-    expect(r.batch.find((b) => b.ingredientId === 'caffeine_anhydrous')?.grams).toBe(12.41);
-    expect(r.batch.find((b) => b.ingredientId === 'matcha')?.grams).toBe(20);
-    // guarana 11.667 g is floored (nearest rounding would give 11.67); the filler rounds to nearest.
-    expect(r.batch.find((b) => b.ingredientId === 'guarana')?.grams).toBe(11.66);
-    expect(r.batch.find((b) => b.ingredientId === 'beetroot')?.grams).toBe(32.72);
+  test('perServing lists every recipe entry and the filler, in recipe order', () => {
+    expect(r.perServing.map((a) => a.ingredientId)).toEqual([
+      'matcha', 'panax_ginseng', 'guarana', 'caffeine_anhydrous', 'nicotinamide', 'vitamin_b6', 'beetroot',
+    ]);
   });
-  test('daily limit follows the 400 mg cap (400 / 140 = 2.86 → 2)', () => {
-    expect(r.maxServingsPerDay).toBe(2);
+  test('ginseng is reported in dried-root equivalents', () => {
+    expect(r.recipeActives).toHaveLength(1);
+    expect(r.recipeActives[0]).toMatchObject({ ingredientId: 'panax_ginseng', extractRatio: 1 });
+    expect(r.recipeActives[0]!.mg).toBeCloseTo(row.ginseng, 3);
+    expect(r.recipeActives[0]!.rootEquivalentMg).toBeCloseTo(row.ginseng, 3);
   });
-  test('only the dilution warning', () => expect(r.warnings).toEqual(['geometric_dilution']));
+  test('no reduction: the active fraction is the mode fraction', () => {
+    expect(r.requestedFraction).toBe({ max: 1, balanced: 0.8, light: 0.5 }[mode]);
+    expect(r.activeFraction).toBe(r.requestedFraction);
+    expect(r.reductionReasons).toEqual([]);
+    expect(r.suggestedMode).toBeNull();
+    expect(r.warnings).not.toContain('fraction_reduced');
+  });
 });
 
-describe('calculate: caps and modes', () => {
-  test('max mode at 120 kg is capped at 200 mg and warns', () => {
-    const r = ok({ weightKg: 120, mode: 'max' });
-    expect(r.caffeineTargetMg).toBe(200);
-    expect(r.warnings).toContain('max_mode');
-    expect(r.maxServingsPerDay).toBe(2);
+describe('calculate: batch', () => {
+  test('actives are floored, the filler rounds to nearest (balanced, batch 100)', () => {
+    const r = ok({ mode: 'balanced' });
+    // anhydrous 75.7098 mg × 100 = 7.57098 g → 7.57; matcha 16.65615 g → 16.65 (nearest would be 16.66).
+    expect(gramsOf(r, 'caffeine_anhydrous')).toBe(7.57);
+    expect(gramsOf(r, 'matcha')).toBe(16.65);
+    // vitamin B6 3.0284 mg × 100 = 0.30284 g; below 1 g the step is 1 mg → 0.302 g.
+    expect(gramsOf(r, 'vitamin_b6')).toBe(0.302);
+    expect(gramsOf(r, 'beetroot')).toBe(12);
   });
-  test('max mode at 55 kg is 3 mg/kg = 165 mg', () => expect(ok({ weightKg: 55, mode: 'max' }).caffeineTargetMg).toBeCloseTo(165, 9));
-  test('light mode at 55 kg with low tolerance = 38.5 mg', () =>
-    expect(ok({ weightKg: 55, mode: 'light', tolerance: 'low' }).caffeineTargetMg).toBeCloseTo(38.5, 9));
-  test('light mode carries more filler per capsule than max mode (55 kg, 00)', () => {
-    // light: 38.5 mg → actives 0.31 ml → 1 capsule; max: 165 mg → actives 1.31 ml → 2 capsules.
-    const light = ok({ weightKg: 55, mode: 'light', tolerance: 'low' });
-    const max = ok({ weightKg: 55, mode: 'max' });
-    expect(light.capsulesPerServing).toBe(1);
-    expect(max.capsulesPerServing).toBe(2);
-    const fillerPerCapsule = (r: CalculatorResult) => r.perCapsule.find((a) => a.ingredientId === 'beetroot')?.mg ?? 0;
-    expect(fillerPerCapsule(light)).toBeGreaterThan(fillerPerCapsule(max));
+  test('the filler row is present even when it is 0 (max mode)', () => {
+    const r = ok({});
+    expect(mgOf(r, 'beetroot')).toBe(0);
+    expect(gramsOf(r, 'beetroot')).toBe(0);
   });
-});
-
-describe('calculate: modules', () => {
-  test('module ingredients are added at their fixed dose', () => {
-    expect(mgOf(ok({ moduleIds: ['b_vitamins'] }), 'vitamin_b6')).toBe(1.4);
-  });
-  // Bacopa 500 mg at 0.5 g/ml adds 1.0 ml; balanced 80 kg actives 1.1151 ml → 2.1151 ml.
-  // 00: 2.1151 / 0.855 = 2.47 → 3 capsules; 0: 2.1151 / 0.612 = 3.46 → 4 capsules.
-  test('bacopa with balanced at 80 kg fits three 00 capsules', () => {
-    expect(ok({ moduleIds: ['bacopa'] }).capsulesPerServing).toBe(3);
-  });
-  test('bacopa with balanced at 80 kg does not fit 0 capsules', () => {
-    expect(calculate({ ...baseInput, moduleIds: ['bacopa'], capsuleSize: '0' }, fixtureDataset)).toEqual({
-      kind: 'unfeasible',
-      reason: 'too_many_capsules',
-      capsulesNeeded: 4,
+  test('the 0 capsule is gone (spec 14.1): only 00 is offered', () => {
+    expect(fixtureDataset.capsules.map((c) => c.id)).toEqual(['00']);
+    expect(calculate({ ...baseInput, capsuleSize: '0' } as unknown as CalculatorInput, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'capsuleSize', code: 'unknown_id' }],
     });
   });
-  test('a module UL lowers the daily limit', () => {
-    const data = structuredClone(fixtureDataset);
-    data.modules[0]!.ingredients[0]!.ulMgPerDay = 1.4;
-    const outcome = calculate({ ...baseInput, moduleIds: ['b_vitamins'] }, data);
-    expect(outcome.kind === 'ok' && outcome.result.maxServingsPerDay).toBe(1);
-    expect(outcome.kind === 'ok' && outcome.result.warnings).toContain('daily_limit_low');
+});
+
+describe('calculate: weight and tolerance reduce the active fraction continuously (spec 14.3)', () => {
+  /*
+   * f = min(mode fraction, fillMg / M1, cap / C1), cap = min(200, 3 × tolerance × kg). M1 and C1 are the
+   * active mass and the caffeine maximum at f = 1. Default forms: C1 = 114.2233 mg (spec 14.4, max row).
+   * Hand-computed in Python from the spec 14.4 inputs, not from this code.
+   */
+  const C1 = 114.22334384858044;
+
+  test('max at 50 kg low tolerance: cap 105 mg, f = 105 / C1, reason caffeine_cap, suggested balanced', () => {
+    const r = ok({ weightKg: 50, tolerance: 'low' });
+    expect(r.requestedFraction).toBe(1);
+    expect(r.activeFraction).toBeCloseTo(105 / C1, 9);
+    expect(r.activeFraction).toBeCloseTo(0.91925, 5);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(105, 9);
+    expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(105);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(48.449, 3);
+    expect(mgOf(r, 'matcha')).toBeCloseTo(208.2019 * (105 / C1), 3);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.reductionReasons).toEqual(['caffeine_cap']);
+    expect(r.suggestedMode).toBe('balanced');
+    expect(r.warnings).toEqual(['max_mode', 'fraction_reduced', 'light_recommended']);
   });
-  test('a module dose above its UL makes the blend unfeasible', () => {
+  test('balanced at 50 kg low tolerance is not reduced (91.38 / 2.1 = 43.5 kg)', () => {
+    const r = ok({ weightKg: 50, tolerance: 'low', mode: 'balanced' });
+    expect(r.activeFraction).toBe(0.8);
+    expect(r.reductionReasons).toEqual([]);
+  });
+  test('light at 40 kg low tolerance is not reduced (57.11 / 2.1 = 27.2 kg)', () => {
+    expect(ok({ weightKg: 40, tolerance: 'low', mode: 'light' }).activeFraction).toBe(0.5);
+  });
+  test('the low-tolerance threshold for max is exact: 54.40 kg full, 54.39 kg reduced', () => {
+    expect(ok({ weightKg: 54.4, tolerance: 'low' }).activeFraction).toBe(1);
+    const r = ok({ weightKg: 54.39, tolerance: 'low' });
+    expect(r.activeFraction).toBeCloseTo((3 * 0.7 * 54.39) / C1, 9);
+    expect(r.reductionReasons).toEqual(['caffeine_cap']);
+  });
+  test('the suggested mode is the strongest mode at or below f, or null (strong base: C1 = 175.56 mg)', () => {
+    const strong = { baseId: 'strong', confirmedDefaults: [] };
+    // 55 kg normal: f = 165 / 175.56 = 0.93985 → balanced.
+    const r55 = ok({ ...strong, weightKg: 55 });
+    expect(r55.activeFraction).toBeCloseTo(0.9398496, 7);
+    expect(r55.suggestedMode).toBe('balanced');
+    // 40 kg low, light: f = 84 / 175.56 = 0.47847, below every mode → null; the caffeine is exactly the cap.
+    const r40 = ok({ ...strong, weightKg: 40, tolerance: 'low', mode: 'light' });
+    expect(r40.requestedFraction).toBe(0.5);
+    expect(r40.activeFraction).toBeCloseTo(0.4784689, 7);
+    expect(r40.caffeinePerServingMg.max).toBeCloseTo(84, 9);
+    expect(r40.caffeinePerServingMg.max).toBeLessThanOrEqual(84);
+    expect(r40.suggestedMode).toBeNull();
+    expect(r40.reductionReasons).toEqual(['caffeine_cap']);
+    // Balanced at 55 kg: f = min(0.8, 0.93985) = 0.8, nothing reduced.
+    expect(ok({ ...strong, weightKg: 55, mode: 'balanced' }).suggestedMode).toBeNull();
+  });
+  test('200 mg per serving is a cap at any weight', () => {
     const data = structuredClone(fixtureDataset);
-    data.modules[0]!.ingredients[0]!.ulMgPerDay = 1;
-    expect(calculate({ ...baseInput, moduleIds: ['b_vitamins'] }, data)).toEqual({ kind: 'unfeasible', reason: 'daily_limit_below_one' });
+    // 200 mg anhydrous + 400 mg matcha (s = 1): C1 = 203 + 20.72 = 223.72 mg; f = 200 / 223.72 = 0.89397.
+    data.bases.find((b) => b.id === 'strong')!.recipe = [
+      { ingredient: 'caffeine_anhydrous', mg: 200 },
+      { ingredient: 'matcha', mg: 400 },
+    ];
+    const strong = { baseId: 'strong', confirmedDefaults: [], weightKg: 150 };
+    const max = ok(strong, data);
+    expect(max.activeFraction).toBeCloseTo(0.8939746, 7);
+    expect(max.caffeinePerServingMg.max).toBeCloseTo(200, 9);
+    expect(max.caffeinePerServingMg.max).toBeLessThanOrEqual(200);
+    expect(max.reductionReasons).toEqual(['caffeine_cap']);
+    expect(max.suggestedMode).toBe('balanced');
+    expect(max.maxServingsPerDay).toBe(2);
+    const r = ok({ ...strong, mode: 'balanced' }, data);
+    expect(r.activeFraction).toBe(0.8);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(178.976, 3);
+    // 400 / 178.98 → 2 servings a day.
+    expect(r.maxServingsPerDay).toBe(2);
+  });
+  test('under 60 kg the calculator recommends light, without blocking', () => {
+    expect(ok({ weightKg: 59.9, mode: 'balanced' }).warnings).toContain('light_recommended');
+    expect(ok({ weightKg: 59.9, mode: 'max' }).warnings).toContain('light_recommended');
+    expect(ok({ weightKg: 59.9, mode: 'light' }).warnings).not.toContain('light_recommended');
+    expect(ok({ weightKg: 60, mode: 'balanced' }).warnings).not.toContain('light_recommended');
+  });
+  test('max mode warns; the other modes do not', () => {
+    expect(ok({}).warnings).toEqual(['max_mode']);
+    expect(ok({ mode: 'balanced' }).warnings).toEqual([]);
+  });
+});
+
+describe('calculate: label values change the powder mass, never the dose (spec 14.2)', () => {
+  const withOverride = (o: IngredientOverride, input: Partial<CalculatorInput> = {}) => ok({ ...input, overrides: [o] });
+
+  test('caffeine 95 % (outside 98.5–101.5 %): anhydrous mass 75.710 × 1.015 / 0.95, caffeine unchanged (balanced)', () => {
+    const plain = ok({ mode: 'balanced' });
+    const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }, { mode: 'balanced' });
+    const mass = (plain.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg * 1.015) / 0.95;
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(mass, 9);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(80.890, 3);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(plain.caffeinePerServingMg.max, 9);
+    // A lower content needs MORE powder, so the filler shrinks by the difference.
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(120 - (80.890 - 75.710), 2);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }]);
+  });
+  test('caffeine 95 % in max mode would overfill the capsule: f = 600 / M1, reason capsule_fill', () => {
+    // 94.637 × 1.015 / 0.95 = 101.112 mg; at f = 1 the active mix weighs M1 = 606.475 mg in a 600 mg capsule.
+    const M1 = 606.4751784824838;
+    const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 });
+    expect(r.activeFraction).toBeCloseTo(600 / M1, 9);
+    expect(r.activeFraction).toBeCloseTo(0.98932, 5);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(100.033, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(0, 9);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.reductionReasons).toEqual(['capsule_fill']);
+    expect(r.suggestedMode).toBe('balanced');
+    // The caffeine is f × C1: the label value does not change C1 (114.2233 mg).
+    expect(r.caffeinePerServingMg.max).toBeCloseTo((600 / M1) * 114.22334384858044, 9);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(113.004, 3);
+  });
+  test('matcha 0.5 % in light mode: the fill binds below the mode fraction (f = 0.23541), nothing suggested', () => {
+    const r = withOverride({ ingredientId: 'matcha', caffeinePercent: 0.5 }, { mode: 'light' });
+    expect(r.activeFraction).toBeCloseTo(0.2354077, 7);
+    expect(r.reductionReasons).toEqual(['capsule_fill']);
+    expect(r.suggestedMode).toBeNull();
+    expect(r.warnings).toContain('fraction_reduced');
+  });
+  test('a caffeine % inside the sourced range is computed like the default (99.7 %, spec 12.6)', () => {
+    const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 });
+    expect(r.perServing).toEqual(ok({}).perServing);
+    expect(r.caffeinePerServingMg).toEqual(ok({}).caffeinePerServingMg);
+    expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }]);
+  });
+  test('ginseng 4:1: mass 141.956 / 4, the filler grows by the difference, the UL counts root', () => {
+    const r = ok({ confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
+    expect(mgOf(r, 'panax_ginseng')).toBeCloseTo(141.9558 / 4, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(141.9558 - 141.9558 / 4, 3);
+    expect(r.recipeActives).toHaveLength(1);
+    expect(r.recipeActives[0]).toMatchObject({ ingredientId: 'panax_ginseng', extractRatio: 4 });
+    expect(r.recipeActives[0]!.mg).toBeCloseTo(35.489, 3);
+    expect(r.recipeActives[0]!.rootEquivalentMg).toBeCloseTo(141.956, 3);
+    expect(r.caffeinePerServingMg).toEqual(ok({}).caffeinePerServingMg);
+  });
+  test('guarana 30 % extract: the mass shrinks to 123.028 × 60 / 300, the caffeine is unchanged', () => {
+    const r = withOverride({ ingredientId: 'guarana', caffeinePercent: 30 });
+    expect(mgOf(r, 'guarana')).toBeCloseTo((123.0284 * 60) / 300, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(123.0284 - (123.0284 * 60) / 300, 3);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(114.223, 3);
+    // Exact content: guarana contributes 7.382 mg at both ends, so the minimum rises.
+    expect(r.caffeinePerServingMg.min).toBeCloseTo(97.3338 - 123.0284 * 0.011 + 123.0284 * 0.06, 3);
+  });
+  test('a label value never raises any active dose (every mode, every override bound)', () => {
+    for (const mode of ['light', 'balanced', 'max'] as const) {
+      const plain = ok({ mode });
+      for (const o of [
+        { ingredientId: 'caffeine_anhydrous', caffeinePercent: 100 },
+        { ingredientId: 'matcha', caffeinePercent: 6 },
+        { ingredientId: 'guarana', caffeinePercent: 50 },
+      ]) {
+        const r = withOverride(o, { mode });
+        expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(plain.caffeinePerServingMg.max * (1 + 1e-12));
+      }
+    }
+  });
+  test('invalid overrides are reported, not computed', () => {
+    expect(calculate({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }] }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' }],
+    });
+  });
+  test('without a form choice for ginseng nothing is computed (spec 12.5)', () => {
+    expect(calculate({ ...baseInput, confirmedDefaults: undefined }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' }],
+    });
+  });
+  test('an extract without a stated ratio is refused, not computed (spec 12.6)', () => {
+    expect(calculate({ ...baseInput, confirmedDefaults: [], unknownExtracts: ['panax_ginseng'] }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' }],
+    });
+  });
+  test('a base without an extract-ratio ingredient reports no recipe actives', () => {
+    expect(ok({ baseId: 'strong', confirmedDefaults: [], mode: 'light' }).recipeActives).toEqual([]);
+  });
+});
+
+describe('calculate: ULs limit servings per day', () => {
+  const withUl = (id: string, ul: number) => {
+    const data = structuredClone(fixtureDataset);
+    data.bases.find((b) => b.id === 'easy')!.recipe.find((e) => e.ingredient === id)!.ulMgPerDay = ul;
+    return data;
+  };
+
+  test('a binding ginseng UL: 300 / 141.956 → 2 servings', () => {
+    expect(ok({}, withUl('panax_ginseng', 300)).maxServingsPerDay).toBe(2);
+  });
+  test('the ginseng UL counts root equivalents, not extract mass (4:1 → 35.5 mg would allow 3)', () => {
+    const r = ok({ confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] }, withUl('panax_ginseng', 300));
+    expect(r.maxServingsPerDay).toBe(2);
+  });
+  test('a binding B6 UL: 7 / 3.785 → 1 serving, with the daily-limit warning', () => {
+    const r = ok({}, withUl('vitamin_b6', 7));
+    expect(r.maxServingsPerDay).toBe(1);
+    expect(r.warnings).toContain('daily_limit_low');
+  });
+  test('a UL below one serving makes the blend unfeasible', () => {
+    expect(calculate(baseInput, withUl('nicotinamide', 28))).toEqual({ kind: 'unfeasible', reason: 'daily_limit_below_one' });
+  });
+  test('the 400 mg daily caffeine cap (strong base balanced, 140.45 mg → 2)', () => {
+    expect(ok({ baseId: 'strong', confirmedDefaults: [], mode: 'balanced' }).maxServingsPerDay).toBe(2);
+  });
+  test('a UL quotient just below a whole number rounds down', () => {
+    // light: B6 1.89274 mg; UL 3 × that − 1e-9 → 2.
+    const b6 = mgOf(ok({ mode: 'light' }), 'vitamin_b6')!;
+    expect(ok({ mode: 'light' }, withUl('vitamin_b6', 3 * b6 - 1e-9)).maxServingsPerDay).toBe(2);
   });
 });
 
@@ -115,18 +334,27 @@ describe('calculate: safety screen and validation', () => {
       flags: ['under_18'],
     });
   });
+  test('a non-array screening fails closed', () => {
+    const input = { ...baseInput, screening: 'under_18' } as unknown as CalculatorInput;
+    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'blocked', flags: [] });
+  });
   test('invalid input is reported, not computed', () => {
-    const outcome = calculate({ ...baseInput, weightKg: 39.9 }, fixtureDataset);
-    expect(outcome).toEqual({ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] });
+    expect(calculate({ ...baseInput, weightKg: 39.9 }, fixtureDataset)).toEqual({ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] });
+  });
+  test('modules are not offered in v3: a non-empty moduleIds is invalid (spec 14.5)', () => {
+    expect(calculate({ ...baseInput, moduleIds: ['theanine'] }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'moduleIds', code: 'unknown_id' }],
+    });
+  });
+  test('a non-array moduleIds is an input error, not a crash', () => {
+    const input = { ...baseInput, moduleIds: 'ginseng' } as unknown as CalculatorInput;
+    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'invalid', errors: [{ field: 'moduleIds', code: 'unknown_id' }] });
   });
 });
 
 describe('calculate: exact caps', () => {
-  test('76.1904762 kg balanced allows 2 servings a day, not 3 (3 × 133.33333335 > 400)', () => {
-    expect(ok({ weightKg: 76.1904762 }).maxServingsPerDay).toBe(2);
-  });
-
-  test('caps hold exactly over 20 000 pseudo-random inputs', () => {
+  test('caps hold exactly over 20 000 pseudo-random inputs, and a reduction happens only when a cap would break', () => {
     let seed = 123456789;
     const next = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -134,89 +362,57 @@ describe('calculate: exact caps', () => {
     };
     const modes = ['light', 'balanced', 'max'] as const;
     const tolerances = ['low', 'normal'] as const;
+    const bases = ['easy', 'strong'] as const;
+    let okCount = 0;
+    let reduced = 0;
     for (let i = 0; i < 20000; i++) {
       const weightKg = 40 + next() * 110;
       const mode = modes[Math.floor(next() * 3)]!;
       const tolerance = tolerances[Math.floor(next() * 2)]!;
-      const r = ok({ weightKg, mode, tolerance });
-      const { min, max } = r.caffeinePerServingMg;
-      if (max > 3 * weightKg || max > 200 || r.maxServingsPerDay * max > 400 || min > max) {
-        throw new Error(`cap violated at ${weightKg} ${mode} ${tolerance}: ${min}..${max}, ${r.maxServingsPerDay}/day`);
+      const baseId = bases[Math.floor(next() * 2)]!;
+      const confirmedDefaults = baseId === 'easy' ? ['panax_ginseng'] : [];
+      const outcome = calculate({ ...baseInput, weightKg, mode, tolerance, baseId, confirmedDefaults }, fixtureDataset);
+      if (outcome.kind !== 'ok') throw new Error(`unexpected ${outcome.kind}`);
+      const { min, max } = outcome.result.caffeinePerServingMg;
+      const limit = Math.min(200, 3 * weightKg * (tolerance === 'low' ? 0.7 : 1));
+      if (max > limit || outcome.result.maxServingsPerDay * max > 400 || min > max) {
+        throw new Error(`cap violated at ${weightKg} ${mode} ${tolerance}: ${min}..${max}, ${outcome.result.maxServingsPerDay}/day`);
       }
+      if (outcome.result.activeFraction < outcome.result.requestedFraction) {
+        reduced += 1;
+        // Reduced only to the cap: the caffeine sits on the limit.
+        expect(max).toBeCloseTo(limit, 9);
+      }
+      okCount += 1;
     }
+    expect(okCount).toBe(20000);
+    expect(reduced).toBeGreaterThan(100);
   });
 
-  test('51.489002804 kg max mode stays at or below 3 mg/kg', () => {
-    const r = ok({ weightKg: 51.489002804, mode: 'max' });
-    expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(3 * 51.489002804);
-  });
-
-  test('shares summing to 1 + 9e-10 cannot push caffeine above the cap', () => {
-    const data = structuredClone(fixtureDataset);
-    data.bases[0]!.caffeineShare[0]!.share = 0.9 + 9e-10;
-    const outcome = calculate({ ...baseInput, weightKg: 120, mode: 'max' }, data);
-    if (outcome.kind !== 'ok') throw new Error('expected ok');
-    expect(outcome.result.caffeinePerServingMg.max).toBeLessThanOrEqual(200);
-    expect(outcome.result.caffeinePerServingMg.min).toBeLessThanOrEqual(outcome.result.caffeinePerServingMg.max);
-    // Independent of the reported range: the real caffeine at the upper content bounds.
-    let realMax = 0;
-    for (const line of outcome.result.perServing) {
-      const source = data.ingredients.find((i) => i.id === line.ingredientId);
-      if (source?.role === 'caffeine_source') realMax += (line.mg / 1000) * source.caffeineMgPerG!.max;
-    }
-    expect(realMax).toBeLessThanOrEqual(200 * (1 + 1e-12));
-  });
-
-  test('inverted caffeine content data (min > max) throws instead of hiding the error', () => {
+  // Review I2: a throw here would crash the island. Both data faults fail closed instead, as an input
+  // error the outcome view renders, the same outcome as the non-finite guard.
+  test('inverted caffeine content data (min > max) fails closed without throwing', () => {
     const data = structuredClone(fixtureDataset);
     data.ingredients.find((i) => i.id === 'matcha')!.caffeineMgPerG = { min: 500, max: 35 }; // bypasses the schema
-    expect(() => calculate(baseInput, data)).toThrow('caffeine min exceeds max: invalid data');
-  });
-});
-
-describe('calculate: pinned rules', () => {
-  test('geometric_dilution depends on the >= 500 mg/g threshold', () => {
-    const data = structuredClone(fixtureDataset);
-    data.bases.push({
-      ...structuredClone(data.bases[0]!),
-      id: 'herbal',
-      caffeineShare: [
-        { ingredient: 'matcha', share: 0.5 },
-        { ingredient: 'guarana', share: 0.5 },
-      ],
+    expect(calculate({ ...baseInput, mode: 'light' }, data)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
     });
-    // Low dose so the weak herbal sources still fit in the capsules.
-    const light = { ...baseInput, weightKg: 40, mode: 'light', tolerance: 'low', baseId: 'herbal' } as const;
-    const herbal = calculate(light, data);
-    expect(herbal.kind).toBe('ok');
-    expect(herbal.kind === 'ok' && herbal.result.warnings).not.toContain('geometric_dilution');
-
-    data.ingredients.find((i) => i.id === 'matcha')!.caffeineMgPerG = { min: 400, max: 500 };
-    const strong = calculate(light, data);
-    expect(strong.kind).toBe('ok');
-    expect(strong.kind === 'ok' && strong.result.warnings).toContain('geometric_dilution');
   });
 
-  test('practical ceiling: 40 kg light low tolerance (28 mg) allows 3 servings', () => {
-    const r = ok({ weightKg: 40, mode: 'light', tolerance: 'low' });
-    expect(r.caffeineTargetMg).toBeCloseTo(28, 9);
-    expect(r.maxServingsPerDay).toBe(3);
-  });
-
-  test('the filler row is always present', () => {
-    const r = ok({ weightKg: 40, mode: 'light', tolerance: 'low' });
-    expect(r.perServing.some((a) => a.ingredientId === 'beetroot')).toBe(true);
-    expect(r.batch.some((b) => b.ingredientId === 'beetroot')).toBe(true);
-  });
-
-  test('a non-array screening fails closed', () => {
-    const input = { ...baseInput, screening: 'under_18' } as unknown as CalculatorInput;
-    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'blocked', flags: [] });
-  });
-
-  test('a non-array moduleIds is an input error, not a crash', () => {
-    const input = { ...baseInput, moduleIds: 'ginseng' } as unknown as CalculatorInput;
-    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'invalid', errors: [{ field: 'moduleIds', code: 'unknown_id' }] });
+  test('a caffeine cap the reduction cannot meet fails closed without throwing', () => {
+    // Inconsistent data: the anhydrous caffeine maximum doubles on every read, so each recomputed
+    // serving has more caffeine than the one the fraction was reduced for, and the cap never holds.
+    const data = structuredClone(fixtureDataset);
+    let reads = 0;
+    const content = { min: 985 } as { min: number; max: number };
+    Object.defineProperty(content, 'max', { get: () => 1015 * 2 ** reads++, enumerable: true });
+    data.ingredients.find((i) => i.id === 'caffeine_anhydrous')!.caffeineMgPerG = content; // bypasses the schema
+    expect(calculate({ ...baseInput, weightKg: 40, tolerance: 'low' }, data)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'out_of_range' }],
+    });
+    expect(reads).toBeGreaterThan(2);
   });
 });
 
@@ -232,158 +428,6 @@ describe('maxWholeUnits', () => {
   });
 });
 
-describe('calculate: boundaries', () => {
-  test('a tiny module dose terminates and is capped by the practical ceiling', () => {
-    const data = structuredClone(fixtureDataset);
-    const entry = data.modules[0]!.ingredients[0]!;
-    entry.mgPerServing = 1e-14;
-    entry.ulMgPerDay = 400;
-    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins'] }, data);
-    expect(outcome.kind).toBe('ok');
-  }, 2000);
-
-  test('a UL quotient just below a whole number rounds down', () => {
-    const data = structuredClone(fixtureDataset);
-    data.modules[0]!.ingredients[0]!.ulMgPerDay = 2.8 - 1e-12;
-    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins'] }, data);
-    expect(outcome.kind === 'ok' && outcome.result.maxServingsPerDay).toBe(1);
-  });
-
-  test('actives that exactly fill one capsule give one capsule and no filler', () => {
-    const cap = fixtureDataset.capsules.find((c) => c.id === '00')!.volumeMl * FILL_FACTOR;
-    const base = fixtureDataset.bases[0]!;
-    // ml of actives per mg of target caffeine, derived from the fixture rather than hard-coded.
-    const mlPerTargetMg = base.caffeineShare.reduce((sum, { ingredient, share }) => {
-      const item = fixtureDataset.ingredients.find((i) => i.id === ingredient)!;
-      return sum + (share / item.caffeineMgPerG!.max / item.bulkDensityGPerMl);
-    }, 0);
-    // If float noise lands just above capacity (giving 2 capsules), step down by 1e-9 kg.
-    let weightKg = cap / mlPerTargetMg / MG_PER_KG.balanced;
-    if (ok({ weightKg }).capsulesPerServing !== 1) weightKg -= 1e-9;
-    const r = ok({ weightKg });
-    expect(r.capsulesPerServing).toBe(1);
-    expect(mgOf(r, 'beetroot') ?? 0).toBeLessThan(1e-6);
-  });
-});
-
-describe('calculate: fixed actives and overrides (spec 12)', () => {
-  // Ginseng needs an explicit form choice (spec 12.5); these tests confirm the default powder unless they override it.
-  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] };
-
-  test('ginseng sits in every serving at its fixed dose (80 kg balanced, 00)', () => {
-    const r = ok(g);
-    const mg = (id: string) => r.perServing.find((a) => a.ingredientId === id)!.mg;
-    expect(r.caffeineTargetMg).toBeCloseTo(140, 9);
-    expect(mg('caffeine_anhydrous')).toBeCloseTo(137.931, 3);
-    expect(mg('panax_ginseng')).toBeCloseTo(400, 9);
-    expect(r.capsulesPerServing).toBe(2);
-    expect(mg('beetroot')).toBeCloseTo(261.956, 3);
-    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 400, rootEquivalentMg: 400, extractRatio: 1 }]);
-    expect(r.maxServingsPerDay).toBe(2);
-    expect(r.labelValues).toEqual([]);
-  });
-
-  test('the ginseng dose is the same in every mode', () => {
-    for (const mode of ['light', 'balanced', 'max'] as const) {
-      expect(ok({ ...g, mode }).fixedActives[0]!.rootEquivalentMg).toBe(400);
-    }
-  });
-
-  test('an extract ratio shrinks the mass, not the dose (4:1 → 100 mg, one capsule)', () => {
-    const r = ok({ ...g, confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
-    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 100, rootEquivalentMg: 400, extractRatio: 4 }]);
-    expect(r.capsulesPerServing).toBe(1);
-    expect(r.perServing.find((a) => a.ingredientId === 'beetroot')!.mg).toBeCloseTo(158.373, 3);
-    expect(r.labelValues).toEqual([{ ingredientId: 'panax_ginseng', extractRatio: 4 }]);
-  });
-
-  // Spec 12.6: a label value inside the sourced range (anhydrous 985–1015 mg/g) is computed like the
-  // default path, with the range maximum; only a value outside the range is taken as exact.
-  test('a caffeine % inside the sourced range is computed with the sourced maximum (99.7 %)', () => {
-    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }] });
-    // 140 mg / 1015 mg/g = 0.137931 g = 137.931 mg, the same as the default path (not 140 / 0.997 = 140.4213 mg).
-    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(137.931, 3);
-    expect(r.perServing).toEqual(ok(g).perServing);
-    // min: 0.137931 g × 985 mg/g = 135.8621 mg; max: 0.137931 g × 1015 mg/g = 140 mg.
-    expect(r.caffeinePerServingMg.min).toBeCloseTo(135.8621, 3);
-    expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
-    expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 }]);
-  });
-
-  test('a caffeine % at the inclusive lower bound of the sourced range uses the maximum (98.5 %)', () => {
-    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 98.5 }] });
-    // 140 / 1015 g = 137.931 mg; taken as exact it would be 140 / 0.985 = 142.132 mg.
-    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(137.931, 3);
-  });
-
-  test('a caffeine % outside the sourced range is taken as exact: min = max = target (95 %)', () => {
-    const r = ok({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
-    // 140 mg / 950 mg/g = 0.147368 g = 147.368 mg.
-    expect(r.perServing.find((a) => a.ingredientId === 'caffeine_anhydrous')!.mg).toBeCloseTo(147.368, 3);
-    expect(r.caffeinePerServingMg.min).toBeCloseTo(140, 9);
-    expect(r.caffeinePerServingMg.max).toBeCloseTo(140, 9);
-  });
-
-  test('the fixed-active UL limits servings per day (800 mg root → 2000 / 800 → 2)', () => {
-    const data = structuredClone(fixtureDataset);
-    data.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.mgPerServing = 800;
-    const outcome = calculate({ ...g, weightKg: 40, mode: 'light' }, data);
-    expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') {
-      // Caffeine alone would allow the practical ceiling of 3 (40 mg per serving).
-      expect(outcome.result.maxServingsPerDay).toBe(2);
-      expect(outcome.result.capsulesPerServing).toBe(3);
-    }
-  });
-
-  test('a UL is enforced on the summed dose against the smallest UL when two modules share an ingredient', () => {
-    // A fixed active may not appear in a module (spec 12.5), so two modules share vitamin B6 instead.
-    const data = structuredClone(fixtureDataset);
-    data.modules.push({ ...structuredClone(data.modules[0]!), id: 'b_extra', ingredients: [{ ingredient: 'vitamin_b6', mgPerServing: 2, ulMgPerDay: 8 }] });
-    // 1.4 mg + 2 mg = 3.4 mg per serving. Smallest UL: 8 / 3.4 = 2.35 → 2.
-    // Each entry alone: 12 / 1.4 and 8 / 2 → 3 (capped); summed against the larger UL: 12 / 3.4 → 3.
-    // Caffeine alone (40 kg light, 40 mg) allows the ceiling of 3, so only summing with the smallest UL gives 2.
-    const outcome = calculate({ ...baseInput, weightKg: 40, mode: 'light', moduleIds: ['b_vitamins', 'b_extra'] }, data);
-    expect(outcome.kind).toBe('ok');
-    if (outcome.kind === 'ok') expect(outcome.result.maxServingsPerDay).toBe(2);
-  });
-
-  test('dilution warning follows the effective content', () => {
-    const data = structuredClone(fixtureDataset);
-    data.bases.push({ id: 'guarana_only', name: { cs: 'G' }, filler: 'beetroot', caffeineShare: [{ ingredient: 'guarana', share: 1 }], status: 'approved', sources: data.bases[0]!.sources });
-    const input: CalculatorInput = { ...baseInput, baseId: 'guarana_only', weightKg: 40, mode: 'light', tolerance: 'low' };
-    const plain = calculate(input, data);
-    const extract = calculate({ ...input, overrides: [{ ingredientId: 'guarana', caffeinePercent: 50 }] }, data);
-    expect(plain.kind === 'ok' && plain.result.warnings.includes('geometric_dilution')).toBe(false);
-    expect(extract.kind === 'ok' && extract.result.warnings.includes('geometric_dilution')).toBe(true);
-  });
-
-  test('invalid overrides are reported, not computed', () => {
-    expect(calculate({ ...g, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }] }, fixtureDataset)).toEqual({
-      kind: 'invalid',
-      errors: [{ field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' }],
-    });
-  });
-
-  test('without a form choice for ginseng nothing is computed (spec 12.5)', () => {
-    expect(calculate({ ...g, confirmedDefaults: undefined }, fixtureDataset)).toEqual({
-      kind: 'invalid',
-      errors: [{ field: 'overrides', code: 'form_choice_missing', ingredientId: 'panax_ginseng' }],
-    });
-  });
-
-  test('an extract without a stated ratio is refused, not computed (spec 12.6)', () => {
-    expect(calculate({ ...g, confirmedDefaults: [], unknownExtracts: ['panax_ginseng'] }, fixtureDataset)).toEqual({
-      kind: 'invalid',
-      errors: [{ field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' }],
-    });
-  });
-
-  test('bases without fixed actives report none', () => {
-    expect(ok(baseInput).fixedActives).toEqual([]);
-  });
-});
-
 describe('calculate: label values are read once, from own properties (review M1)', () => {
   test('a getter cannot pass validation with one value and compute with another', () => {
     let reads = 0;
@@ -396,9 +440,8 @@ describe('calculate: label values are read once, from own properties (review M1)
     };
     const r = ok({ overrides: [entry as { ingredientId: string; caffeinePercent: number }] });
     expect(reads).toBe(1);
-    // The validated 99 % lies inside the sourced 985–1015 mg/g, so the maximum applies (spec 12.6):
-    // 140 mg × 0.9 / 1015 mg/g = 124.1379 mg. The second read (1 %) would have given 140 × 0.9 / 10 g.
-    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(124.1379, 3);
+    // The validated 99 % lies inside the sourced range, so the default mass applies (spec 12.6).
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(94.637, 3);
     expect(r.labelValues).toStrictEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }]);
   });
 
@@ -424,7 +467,6 @@ describe('calculate: label values are read once, from own properties (review M1)
 });
 
 describe('calculate: validates and computes one snapshot (review F2)', () => {
-  const g: CalculatorInput = { ...baseInput, baseId: 'with_ginseng' };
   const plainOk = (input: CalculatorInput) => {
     const outcome = calculate(input, fixtureDataset);
     expect(outcome.kind).toBe('ok');
@@ -440,11 +482,11 @@ describe('calculate: validates and computes one snapshot (review F2)', () => {
     const overrides = new FindNaN<IngredientOverride>();
     overrides.push({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 });
     const expected = plainOk({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }] });
-    // Computed from the validated 99 %, exactly as for a plain array; never ok with NaN.
     expect(calculate({ ...baseInput, overrides }, fixtureDataset)).toEqual(expected);
   });
 
   test('an own map that yields a NaN-returning find cannot reach the computation', () => {
+    const g = { ...baseInput, confirmedDefaults: [] };
     const overrides = [{ ingredientId: 'panax_ginseng', extractRatio: 4 }];
     let mapCalls = 0;
     Object.defineProperty(overrides, 'map', {
@@ -488,13 +530,14 @@ describe('calculate: validates and computes one snapshot (review F2)', () => {
   });
 
   test('a non-finite amount fails closed instead of returning ok', () => {
-    // Schema-valid but extreme data: 1.7e308 mg per serving fits by volume, the batch overflows to Infinity.
+    // Schema-valid but extreme data: a 1.7e308 mg capsule of almost only nicotinamide (no UL in this recipe); the batch overflows to Infinity.
     const data = structuredClone(fixtureDataset);
-    data.ingredients.find((i) => i.id === 'vitamin_b6')!.bulkDensityGPerMl = 1e308;
-    const entry = data.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!;
-    entry.mgPerServing = 1.7e308;
-    delete entry.ulMgPerDay;
-    expect(calculate({ ...baseInput, moduleIds: ['b_vitamins'] }, data)).toEqual({
+    data.capsules.find((c) => c.id === '00')!.fillMg = 1.7e308;
+    data.bases.find((b) => b.id === 'strong')!.recipe = [
+      { ingredient: 'caffeine_anhydrous', mg: 5e-324 },
+      { ingredient: 'nicotinamide', mg: 1 },
+    ];
+    expect(calculate({ ...baseInput, baseId: 'strong', confirmedDefaults: [] }, data)).toEqual({
       kind: 'invalid',
       errors: [{ field: 'overrides', code: 'out_of_range' }],
     });
@@ -502,49 +545,29 @@ describe('calculate: validates and computes one snapshot (review F2)', () => {
 });
 
 describe('calculate: batch rounding never raises a daily intake (review F1)', () => {
-  // ULs that bind at 2 servings a day; 40 kg light = 40 mg caffeine, so caffeine alone allows 3.
   const binding = () => {
     const data = structuredClone(fixtureDataset);
-    data.bases.find((b) => b.id === 'with_ginseng')!.fixedActives![0]!.ulMgPerDay = 800;
-    data.modules.find((m) => m.id === 'b_vitamins')!.ingredients[0]!.ulMgPerDay = 2.8;
+    const recipe = data.bases.find((b) => b.id === 'easy')!.recipe;
+    recipe.find((e) => e.ingredient === 'panax_ginseng')!.ulMgPerDay = 300; // 300 / 141.956 → 2
+    recipe.find((e) => e.ingredient === 'vitamin_b6')!.ulMgPerDay = 8; // 8 / 3.785 → 2
     return data;
   };
-  const light: CalculatorInput = { ...baseInput, weightKg: 40, mode: 'light' };
-  const run = (input: CalculatorInput, data = binding()) => {
-    const outcome = calculate(input, data);
-    if (outcome.kind !== 'ok') throw new Error(`expected ok, got ${JSON.stringify(outcome)}`);
-    return outcome.result;
-  };
-  const gramsOf = (r: CalculatorResult, id: string) => r.batch.find((b) => b.ingredientId === id)?.grams;
 
-  test('B6 in a batch of 13 is floored to 0.018 g, not rounded up to 0.02 g', () => {
-    // 1.4 mg × 13 = 18.2 mg = 0.0182 g; below 1 g the step is 0.001 g → 0.018 g.
-    // Daily: 18 mg / 13 × 2 = 2.769 mg ≤ 2.8 (0.02 g would give 20 / 13 × 2 = 3.077 mg).
-    const r = run({ ...light, moduleIds: ['b_vitamins'], batchServings: 13 });
+  test('ginseng 4:1 in a batch of 10 is floored to 0.354 g, not rounded up to 0.355 g', () => {
+    // 35.4890 mg × 10 = 354.890 mg. Daily root equivalent: 354 / 10 × 4 × 2 = 283.2 mg ≤ 300.
+    const r = ok({ batchServings: 10, confirmedDefaults: [], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] }, binding());
     expect(r.maxServingsPerDay).toBe(2);
-    expect(gramsOf(r, 'vitamin_b6')).toBe(0.018);
-    expect(((gramsOf(r, 'vitamin_b6')! * 1000) / 13) * 2).toBeLessThanOrEqual(2.8);
+    expect(gramsOf(r, 'panax_ginseng')).toBe(0.354);
+    expect(((gramsOf(r, 'panax_ginseng')! * 1000) / 10) * 4 * 2).toBeLessThanOrEqual(300);
   });
 
-  test('ginseng 7:1 in a batch of 12 is floored to 0.685 g, not rounded up to 0.69 g', () => {
-    // 400 / 7 mg × 12 = 685.714 mg = 0.685714 g → 0.685 g.
-    // Daily root equivalent: 685 / 12 × 7 × 2 = 799.17 mg ≤ 800 (0.69 g would give 805 mg).
-    const r = run({ ...light, baseId: 'with_ginseng', batchServings: 12, overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 7 }] });
-    expect(r.maxServingsPerDay).toBe(2);
-    expect(gramsOf(r, 'panax_ginseng')).toBe(0.685);
-    expect(((gramsOf(r, 'panax_ginseng')! * 1000) / 12) * 7 * 2).toBeLessThanOrEqual(800);
+  test('B6 in a batch of 13 is floored to the mg (3.7855 × 13 = 49.21 mg → 0.049 g)', () => {
+    const r = ok({ batchServings: 13 }, binding());
+    expect(gramsOf(r, 'vitamin_b6')).toBe(0.049);
+    expect(((gramsOf(r, 'vitamin_b6')! * 1000) / 13) * r.maxServingsPerDay).toBeLessThanOrEqual(8);
   });
 
-  test('from 1 g up an active is floored to 0.01 g (ginseng 6:1, batch 100: 6.6667 g → 6.66 g)', () => {
-    // 400 / 6 mg × 100 = 6666.67 mg = 6.66667 g; round-to-nearest would give 6.67 g.
-    const r = run({ ...baseInput, baseId: 'with_ginseng', overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 6 }] }, fixtureDataset);
-    expect(gramsOf(r, 'panax_ginseng')).toBe(6.66);
-  });
-
-  test('extract ratio and a binding UL: 4:1, UL 800, 400 mg root → 2 servings (review F7)', () => {
-    // The UL counts 400 mg root per serving: 800 / 400 = 2. The physical 100 mg would wrongly allow 3.
-    const r = run({ ...light, baseId: 'with_ginseng', overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] });
-    expect(r.fixedActives).toEqual([{ ingredientId: 'panax_ginseng', mg: 100, rootEquivalentMg: 400, extractRatio: 4 }]);
-    expect(r.maxServingsPerDay).toBe(2);
+  test('from 1 g up an active is floored to 0.01 g (matcha max, batch 100: 20.82019 g → 20.82 g)', () => {
+    expect(gramsOf(ok({}), 'matcha')).toBe(20.82);
   });
 });

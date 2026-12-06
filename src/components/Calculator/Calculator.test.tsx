@@ -1,14 +1,47 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test } from 'vitest';
+import { dataset as publishedDataset } from '../../data/load';
 import { calculate, type CalculatorInput, type CalculatorOutcome, type InputError } from '../../lib/calculator';
 import { fixtureDataset } from '../../lib/calculator/__fixtures__/dataset';
 import Calculator from './Calculator';
-import { t } from '../../i18n/ui';
+import { t, ui } from '../../i18n/ui';
 import CalculatorOutcomeView from './CalculatorOutcomeView';
 
 afterEach(cleanup);
+
+/*
+ * Most of these UI tests run on a pair of bases built from the v3 fixture, so the base select and both
+ * kinds of form choice stay covered: `easy` needs no form choice, `with_ginseng` adds ginseng. The
+ * published data (one base, one capsule, no modules) is covered by the „v3 form“ tests below. Matcha takes
+ * no label value here, as in v2. Balanced fills 80 % of the 600 mg capsule:
+ * easy (s = 1): anhydrous 80, matcha 240, guarana 160 mg, beetroot 120 mg; caffeine 83.74–103.23 mg.
+ * with_ginseng (s = 1.2): anhydrous 96, ginseng 384 mg root, beetroot 120 mg; caffeine 94.56–97.44 mg.
+ */
+const uiDataset = structuredClone(fixtureDataset);
+delete uiDataset.ingredients.find((i) => i.id === 'matcha')!.caffeineOverridePercent;
+uiDataset.bases = [
+  {
+    ...structuredClone(fixtureDataset.bases[1]!),
+    id: 'easy',
+    name: { cs: 'Easy' },
+    recipe: [
+      { ingredient: 'caffeine_anhydrous', mg: 100 },
+      { ingredient: 'matcha', mg: 300 },
+      { ingredient: 'guarana', mg: 200 },
+    ],
+  },
+  {
+    ...structuredClone(fixtureDataset.bases[1]!),
+    id: 'with_ginseng',
+    name: { cs: 'Se ženšenem' },
+    recipe: [
+      { ingredient: 'caffeine_anhydrous', mg: 100 },
+      { ingredient: 'panax_ginseng', mg: 400, ulMgPerDay: 2000 },
+    ],
+  },
+];
 
 const baseInput: CalculatorInput = {
   weightKg: 80,
@@ -24,7 +57,7 @@ const baseInput: CalculatorInput = {
 const outcomeText = () => document.querySelector('section')?.textContent ?? '';
 
 async function acknowledge() {
-  render(<Calculator dataset={fixtureDataset} locale="cs" />);
+  render(<Calculator dataset={uiDataset} locale="cs" />);
   await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
 }
 
@@ -35,7 +68,7 @@ async function fillWeightAndSubmit(weight: string) {
 
 describe('Calculator', () => {
   test('shows nothing to calculate before the disclaimer is acknowledged', () => {
-    render(<Calculator dataset={fixtureDataset} locale="cs" />);
+    render(<Calculator dataset={uiDataset} locale="cs" />);
     expect(screen.queryByLabelText('Hmotnost (kg)')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Spočítat směs' })).toBeNull();
   });
@@ -44,7 +77,7 @@ describe('Calculator', () => {
     await acknowledge();
     await fillWeightAndSubmit('80');
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
-    expect(screen.getByText('129,2–140 mg')).toBeTruthy();
+    expect(screen.getByText('83,7–103,2 mg')).toBeTruthy();
   });
 
   test('a screening flag blocks the result visibly', async () => {
@@ -57,7 +90,7 @@ describe('Calculator', () => {
 
   test('max mode always shows its warning', async () => {
     await acknowledge();
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     expect(screen.getByText(/Režim Max obsahuje vysokou dávku kofeinu/)).toBeTruthy();
   });
@@ -85,10 +118,10 @@ describe('Calculator', () => {
   test('changing the weight after a result clears the earlier numbers', async () => {
     await acknowledge();
     await fillWeightAndSubmit('80');
-    expect(screen.getByText('129,2–140 mg')).toBeTruthy();
+    expect(screen.getByText('83,7–103,2 mg')).toBeTruthy();
     await userEvent.clear(screen.getByLabelText('Hmotnost (kg)'));
     await userEvent.type(screen.getByLabelText('Hmotnost (kg)'), '45');
-    expect(screen.queryByText('129,2–140 mg')).toBeNull();
+    expect(screen.queryByText('83,7–103,2 mg')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
   });
 
@@ -139,7 +172,7 @@ describe('Calculator', () => {
 
   test('the max warning is plain text that describes the focused heading and cannot be dismissed', async () => {
     await acknowledge();
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     const heading = screen.getByRole('heading', { name: 'Vaše směs', description: /Režim Max obsahuje vysokou dávku kofeinu/ });
     expect(document.activeElement).toBe(heading);
@@ -152,9 +185,9 @@ describe('Calculator', () => {
   });
 
   test('the outcome is announced through focus only: no alert roles, no live region', async () => {
-    const { container } = render(<Calculator dataset={fixtureDataset} locale="cs" />);
+    const { container } = render(<Calculator dataset={uiDataset} locale="cs" />);
     await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
-    await userEvent.click(screen.getByLabelText(/^Max:/));
+    await userEvent.click(screen.getByLabelText(/^Max –/));
     await fillWeightAndSubmit('80');
     expect(container.querySelector('[role="alert"], [role="note"]')).toBeNull();
     expect(container.querySelector('[aria-live], [aria-atomic]')).toBeNull();
@@ -181,16 +214,28 @@ describe('Calculator', () => {
     expect(document.getElementById(errorId)?.textContent).toContain('Hmotnost musí být');
   });
 
-  test('the dilution warning renders without naming matcha', async () => {
+  test('under 60 kg the light recommendation renders, without blocking (spec 14.3)', async () => {
     await acknowledge();
-    await fillWeightAndSubmit('80');
-    const warning = screen.getByText(/postupné ředění/);
-    expect(warning.textContent).not.toMatch(/match/i);
+    await fillWeightAndSubmit('55');
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    expect(screen.getByText('Při hmotnosti pod 60 kg doporučujeme režim Light.')).toBeTruthy();
   });
 
-  test('mode labels show the numbers from the calculator constants', async () => {
+  test('mode labels show the beetroot share from the calculator constants', async () => {
     await acknowledge();
-    expect(screen.getByLabelText(/^Max:.*3 mg\/kg, nejvýše 200 mg/)).toBeTruthy();
+    expect(screen.getByLabelText('Light – 50 % řepy')).toBeTruthy();
+    expect(screen.getByLabelText('Balanced – 20 % řepy')).toBeTruthy();
+    expect(screen.getByLabelText('Max – plná kapsle, bez řepy')).toBeTruthy();
+  });
+
+  test('the mode group says that weight and tolerance only check the safety limits', async () => {
+    await acknowledge();
+    expect(
+      screen.getByRole('group', {
+        name: 'Síla směsi',
+        description: 'Síla určuje podíl řepy v kapsli. Hmotnost a snášenlivost slouží jen ke kontrole bezpečnostních limitů.',
+      }),
+    ).toBeTruthy();
   });
 
   test('a blocked outcome renders no result', async () => {
@@ -204,7 +249,7 @@ describe('Calculator', () => {
 
 describe('CalculatorOutcomeView', () => {
   test('blocked with no flags shows the generic message', () => {
-    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [] }} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByText(/Zadání se nepodařilo bezpečně ověřit/)).toBeTruthy();
     expect(screen.queryByText(/zaškrtnutých situací/)).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
@@ -214,40 +259,72 @@ describe('CalculatorOutcomeView', () => {
     [['under_18'] as const, /může být kofein i další složky/],
     [[] as const, /Zadání se nepodařilo bezpečně ověřit/],
   ])('the blocked heading is described by the reason (%j)', (flags, reason) => {
-    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [...flags] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'blocked', flags: [...flags] }} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByRole('heading', { level: 2, description: reason })).toBeTruthy();
   });
 
   test('every outcome starts with a focusable h2', () => {
-    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] }} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByRole('heading', { level: 2 }).getAttribute('tabindex')).toBe('-1');
   });
 });
 
-describe('unfeasible advice', () => {
-  const outcome: CalculatorOutcome = { kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 };
-  const view = (input: CalculatorInput) =>
-    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
+describe('an automatically reduced result (spec 14.3)', () => {
+  /*
+   * uiDataset `easy` (s = 1): C1 = 101.5 + 15.54 + 12 = 129.04 mg at f = 1.
+   * Max at 40 kg low: cap 84 mg → f = 84 / 129.04 = 0.65096 → 65,0 %; light (0.5) is the strongest mode below.
+   * Anhydrous at 95 % in max at 80 kg: M1 = 500 + 106.842 = 606.842 mg → f = 600 / 606.842 = 0.98873 → 98,8 %.
+   */
+  const viewFor = (input: CalculatorInput) =>
+    render(<CalculatorOutcomeView outcome={calculate(input, uiDataset)} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />);
 
-  test('with modules it suggests removing one', () => {
-    view({ ...baseInput, moduleIds: ['bacopa'] });
-    expect(screen.getByText(/Odeberte některý modul/)).toBeTruthy();
+  test('a caffeine-cap reduction states the fractions, the reason and the weaker mode', () => {
+    viewFor({ ...baseInput, mode: 'max', weightKg: 40, tolerance: 'low' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vaše směs');
+    expect(
+      screen.getByText(
+        'Upraveno: 65,0 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku). Doporučujeme režim Light.',
+      ),
+    ).toBeTruthy();
+    // The under-60 kg recommendation stays.
+    expect(screen.getByText('Při hmotnosti pod 60 kg doporučujeme režim Light.')).toBeTruthy();
   });
-
-  test('without modules it does not mention removing a module', () => {
-    view({ ...baseInput, moduleIds: [], capsuleSize: '0' });
-    const text = screen.getByRole('heading').parentElement?.textContent ?? '';
-    expect(text).toContain('Zkuste nižší režim.');
-    expect(text).not.toContain('modul');
-    expect(text.match(/Větší kapsle \(00\)/g)).toHaveLength(1);
-    expect(text).not.toContain('větší kapsli');
+  test('a capsule-fill reduction names the capsule volume and suggests balanced', () => {
+    viewFor({ ...baseInput, mode: 'max', overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
+    expect(
+      screen.getByText('Upraveno: 98,8 % účinné směsi místo 100,0 % (důvod: objem kapsle). Doporučujeme režim Balanced.'),
+    ).toBeTruthy();
   });
-
-  test('with the 00 capsule there is no larger-capsule advice at all', () => {
-    view({ ...baseInput, moduleIds: [], capsuleSize: '00' });
-    const text = screen.getByRole('heading').parentElement?.textContent ?? '';
-    expect(text).not.toMatch(/větší kapsl/i);
-    expect(text).not.toContain('Větší kapsle');
+  test('without a weaker mode only the reduction is stated', () => {
+    // Below light (0.5) no predefined mode fits; the fixture cannot get there, so the result is built by hand.
+    const plain = calculate({ ...baseInput, mode: 'light' }, uiDataset);
+    if (plain.kind !== 'ok') throw new Error('expected ok outcome');
+    const outcome: CalculatorOutcome = {
+      kind: 'ok',
+      result: { ...plain.result, activeFraction: 0.4321, requestedFraction: 0.5, reductionReasons: ['caffeine_cap', 'capsule_fill'], suggestedMode: null, warnings: ['fraction_reduced'] },
+    };
+    render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={{ ...baseInput, mode: 'light' }} idPrefix="t" />);
+    expect(
+      screen.getByText('Upraveno: 43,2 % účinné směsi místo 50,0 % (důvod: limit kofeinu na dávku a objem kapsle).'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Doporučujeme režim/)).toBeNull();
+  });
+  test('no reduction, no „Upraveno“ line', () => {
+    viewFor(baseInput);
+    expect(screen.queryByText(/Upraveno:/)).toBeNull();
+  });
+  test('the old refusals are gone: a too-strong mode at the lowest weight still gives a result', async () => {
+    await acknowledge();
+    await userEvent.click(screen.getByRole('radio', { name: /^Max –/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Citlivě/ }));
+    await fillWeightAndSubmit('40');
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    const result = screen.getByRole('region', { name: 'Vaše směs' });
+    expect(within(result).getByText(/^Upraveno: 65,0 % účinné směsi místo 100,0 %.*Doporučujeme režim Light\.$/)).toBeTruthy();
+    // The label states the same reduction, without the suggestion.
+    const panel = screen.getByRole('region', { name: 'Štítek směsi' });
+    expect(within(panel).getByText('Upraveno: 65,0 % účinné směsi místo 100,0 % (důvod: limit kofeinu na dávku).')).toBeTruthy();
+    expect(screen.queryByText(/příliš silný/)).toBeNull();
   });
 });
 
@@ -255,11 +332,11 @@ describe('placeholders', () => {
   test('no outcome leaves an unreplaced {placeholder} in the text', () => {
     const okInput = baseInput;
     const maxInput: CalculatorInput = { ...baseInput, mode: 'max' };
+    const reducedInput: CalculatorInput = { ...baseInput, mode: 'max', weightKg: 40, tolerance: 'low' };
     const outcomes: [CalculatorOutcome, CalculatorInput][] = [
-      [calculate(okInput, fixtureDataset), okInput],
-      [calculate(maxInput, fixtureDataset), maxInput],
-      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, { ...baseInput, moduleIds: ['bacopa'] }],
-      [{ kind: 'unfeasible', reason: 'too_many_capsules', capsulesNeeded: 4 }, baseInput],
+      [calculate(okInput, uiDataset), okInput],
+      [calculate(maxInput, uiDataset), maxInput],
+      [calculate(reducedInput, uiDataset), reducedInput],
       [{ kind: 'unfeasible', reason: 'daily_limit_below_one' }, baseInput],
       [{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }, { field: 'batchServings', code: 'not_integer' }] }, baseInput],
       [{ kind: 'blocked', flags: ['under_18'] }, baseInput],
@@ -267,7 +344,7 @@ describe('placeholders', () => {
     ];
     for (const [outcome, input] of outcomes) {
       const { container, unmount } = render(
-        <CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />,
+        <CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />,
       );
       expect(container.textContent).not.toContain('{');
       unmount();
@@ -281,11 +358,11 @@ describe('placeholders', () => {
 
 describe('fill weight per capsule', () => {
   test('80 kg balanced shows the per-capsule sum rounded to whole mg', () => {
-    const outcome = calculate(baseInput, fixtureDataset);
+    const outcome = calculate(baseInput, uiDataset);
     if (outcome.kind !== 'ok') throw new Error('expected ok outcome');
-    const sum = outcome.result.perCapsule.reduce((s, a) => s + a.mg, 0);
+    const sum = outcome.result.perServing.reduce((s, a) => s + a.mg, 0);
     const expected = t('cs', 'calc.result.fillPerCapsule', { mg: new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 }).format(sum) });
-    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
     expect(screen.getByText(expected)).toBeTruthy();
   });
 });
@@ -377,7 +454,7 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
     await userEvent.type(ratioField(), '4');
     await submit();
-    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    expect(screen.getByText('Ženšen: 96 mg na dávku, odpovídá 384 mg sušeného kořene.')).toBeTruthy();
   });
 
   test('choosing the powder computes, lists the fixed active and echoes no label values', async () => {
@@ -385,7 +462,7 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await userEvent.click(screen.getByRole('radio', { name: POWDER }));
     await submit();
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
-    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    expect(screen.getByText('Ženšen: 384 mg na dávku, odpovídá 384 mg sušeného kořene.')).toBeTruthy();
     expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
   });
 
@@ -395,12 +472,12 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await userEvent.type(ratioField(), '4');
     await userEvent.type(caffeineField(), '99,7');
     await submit();
-    expect(screen.getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
-    expect(screen.getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
-    expect(screen.getByText('Ženšen: 100 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Použité údaje z obalu: Kofein bezvodý 99,7 % kofeinu, Ženšen extrakt 4:1\./)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Výsledek je přesný jen tak, jak přesný je údaj na obalu\./)).toBeTruthy();
+    expect(screen.getByText('Ženšen: 96 mg na dávku, odpovídá 384 mg sušeného kořene.')).toBeTruthy();
     // 99.7 % lies inside the sourced 98.5–101.5 %, so the default maximum applies (spec 12.6):
-    // 140 / 1015 g × 985 mg/g = 135.86 mg → "135,9–140 mg".
-    expect(screen.getByText('135,9–140 mg')).toBeTruthy();
+    // 96 mg × 0.985 = 94.56 mg, 96 mg × 1.015 = 97.44 mg → "94,6–97,4 mg".
+    expect(screen.getByText('94,6–97,4 mg')).toBeTruthy();
   });
 
   test('the caffeine label shows the default content at most 100 % (spec 12.6)', async () => {
@@ -415,7 +492,8 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await userEvent.click(screen.getByRole('radio', { name: POWDER }));
     await userEvent.type(caffeineField(), '95');
     await submit();
-    expect(screen.getByText('140–140 mg')).toBeTruthy();
+    // Exact 95 %: more powder, the same 97.44 mg caffeine at both ends.
+    expect(screen.getByText('97,4–97,4 mg')).toBeTruthy();
   });
 
   test('an extract without a ratio is explained on the ratio field', async () => {
@@ -464,7 +542,7 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await submit();
     expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
     expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
-    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+    expect(screen.getByText('Ženšen: 384 mg na dávku, odpovídá 384 mg sušeného kořene.')).toBeTruthy();
   });
 
   test('changing the base clears label values and form choices', async () => {
@@ -493,7 +571,7 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
 
 describe('ingredient errors in the outcome view', () => {
   const view = (errors: InputError[]) =>
-    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors }} dataset={fixtureDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={{ kind: 'invalid', errors }} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
 
   test('each error names its ingredient and gets its own id', () => {
     view([
@@ -521,12 +599,12 @@ describe('ingredient errors in the outcome view', () => {
       baseId: 'with_ginseng',
       overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }, { ingredientId: 'panax_ginseng', extractRatio: 2 }],
     };
-    const outcome = calculate(input, fixtureDataset);
+    const outcome = calculate(input, uiDataset);
     expect(outcome.kind).toBe('ok');
     const { container, unmount } = render(
-      <CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />,
+      <CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />,
     );
-    expect(container.textContent).toContain('Ženšen: 200 mg na dávku, odpovídá 400 mg sušeného kořene.');
+    expect(container.textContent).toContain('Ženšen: 192 mg na dávku, odpovídá 384 mg sušeného kořene.');
     expect(container.textContent).not.toContain('{');
     unmount();
     view([
@@ -543,7 +621,7 @@ describe('conflicting form choice (review F3)', () => {
     render(
       <CalculatorOutcomeView
         outcome={{ kind: 'invalid', errors: [{ field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' }] }}
-        dataset={fixtureDataset}
+        dataset={uiDataset}
         locale="cs"
         input={baseInput}
         idPrefix="t"
@@ -555,14 +633,14 @@ describe('conflicting form choice (review F3)', () => {
 
 describe('batch amounts below 1 g (review F1)', () => {
   test('are shown in whole mg; amounts from 1 g up stay in g with two decimals', () => {
-    // easy + B vitamins, batch 60: B6 1.4 mg × 60 = 84 mg = 0.084 g; caffeine 124.1379 mg × 60 = 7.448 g → 7.44 g.
-    const input: CalculatorInput = { ...baseInput, moduleIds: ['b_vitamins'] };
-    const outcome = calculate(input, fixtureDataset);
+    // easy, batch 10: anhydrous 80 mg × 10 = 0.8 g; matcha 240 mg × 10 = 2.4 g.
+    const input: CalculatorInput = { ...baseInput, batchServings: 10 };
+    const outcome = calculate(input, uiDataset);
     expect(outcome.kind).toBe('ok');
-    render(<CalculatorOutcomeView outcome={outcome} dataset={fixtureDataset} locale="cs" input={input} idPrefix="t" />);
+    render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />);
     const row = (name: string) => screen.getAllByRole('row').filter((tr) => tr.textContent?.startsWith(name)).at(-1)!;
-    expect(row('Vitamin B6').lastElementChild?.textContent).toBe('84 mg');
-    expect(row('Kofein bezvodý').lastElementChild?.textContent).toBe('7,44 g');
+    expect(row('Kofein bezvodý').lastElementChild?.textContent).toBe('800 mg');
+    expect(row('Matcha').lastElementChild?.textContent).toBe('2,40 g');
   });
 });
 
@@ -575,7 +653,7 @@ test('the ratio label shows no default, since it appears only for the extract (r
 });
 
 describe('form choice for a caffeine source (spec 12.6)', () => {
-  const data = structuredClone(fixtureDataset);
+  const data = structuredClone(uiDataset);
   data.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = true;
   const POWDER = 'Prášek s běžným obsahem kofeinu – na obalu není uveden jiný obsah';
   const EXTRACT = 'Extrakt – na obalu je obsah kofeinu v %';
@@ -610,7 +688,7 @@ describe('form choice for a caffeine source (spec 12.6)', () => {
     await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
     await userEvent.type(screen.getByLabelText(/Guarana: obsah kofeinu v %/), '10');
     await submit();
-    expect(screen.getByText(/Použité údaje z obalu: Guarana 10 % kofeinu\./)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Vaše směs' })).getByText(/Použité údaje z obalu: Guarana 10 % kofeinu\./)).toBeTruthy();
   });
 
   test('an extract without a stated content refuses the calculation', async () => {
@@ -621,5 +699,56 @@ describe('form choice for a caffeine source (spec 12.6)', () => {
     expect(
       screen.getByText('Guarana: extrakt bez uvedeného obsahu kofeinu nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.'),
     ).toBeTruthy();
+  });
+});
+
+describe('v3 form: one capsule, no modules (spec 14.1, 14.5)', () => {
+  test('with exactly one capsule in the data there is no capsule-size select, and the result still computes', async () => {
+    expect(publishedDataset.capsules).toHaveLength(1);
+    render(<Calculator dataset={publishedDataset} locale="cs" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Rozumím a chci pokračovat' }));
+    expect(screen.queryByLabelText('Velikost kapsle')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /^Mletý sušený kořen/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }));
+    await fillWeightAndSubmit('80');
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+  });
+
+  test('the form never offers a capsule-size select and computes with the 00 capsule (review M6)', async () => {
+    await acknowledge();
+    expect(screen.queryByLabelText('Velikost kapsle')).toBeNull();
+    await fillWeightAndSubmit('80');
+    // Balanced fills 80 % of the 600 mg 00 capsule; beetroot takes the remaining 120 mg.
+    expect(screen.getByText('Hmotnost náplně jedné kapsle: 600 mg')).toBeTruthy();
+  });
+
+  test('the outcome wrapper and the ok section have distinct classes (review M7)', async () => {
+    await acknowledge();
+    await fillWeightAndSubmit('80');
+    const section = screen.getByRole('region', { name: 'Vaše směs' });
+    expect(document.querySelectorAll('.calc-result')).toHaveLength(1);
+    expect(section.classList.contains('calc-result')).toBe(true);
+    expect(section.parentElement!.classList.contains('calc-outcome')).toBe(true);
+  });
+
+  test('no module section, even when the data lists modules', async () => {
+    expect(uiDataset.modules.length).toBeGreaterThan(0);
+    await acknowledge();
+    expect(screen.queryByRole('group', { name: /modul/i })).toBeNull();
+    for (const m of uiDataset.modules) expect(screen.queryByLabelText(m.name.cs)).toBeNull();
+  });
+});
+
+describe('v3 result: one capsule per serving (spec 14.1)', () => {
+  test('the result states the dosage as one capsule per serving, at most N times a day', () => {
+    render(<CalculatorOutcomeView outcome={calculate(baseInput, uiDataset)} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
+    expect(screen.getByText('1 kapsle v 1 dávce, nejvýše 3× denně')).toBeTruthy();
+    expect(screen.queryByText('Kapslí na dávku')).toBeNull();
+  });
+
+  test('no UI string speaks of mg/kg targets, several capsules per serving, densities or offered modules', () => {
+    const texts = Object.values(ui.cs).join('\n');
+    expect(texts).not.toMatch(/mg\/kg|mg na kg|hustot|Kapslí na dávku|Volitelné moduly|Volitelné doplňky|připravujeme/i);
   });
 });

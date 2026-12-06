@@ -7,7 +7,6 @@ import { z } from 'zod';
  */
 
 import { SCREENING_FLAGS } from './constants';
-import { BATCH_SERVINGS } from '../lib/calculator/constants';
 
 export { SCREENING_FLAGS };
 export const screeningFlagSchema = z.enum(SCREENING_FLAGS);
@@ -74,7 +73,8 @@ export const ingredientSchema = z
      * Only meaningful with override bounds.
      */
     formChoiceRequired: z.boolean().optional(),
-    bulkDensityGPerMl: z.number().positive(),
+    /** Informational only since spec 14.1: the calculator fills by mass, not by volume. */
+    bulkDensityGPerMl: z.number().positive().optional(),
     ...provenance,
   })
   .superRefine((ingredient, ctx) => {
@@ -113,7 +113,7 @@ export const ingredientSchema = z
   });
 export type Ingredient = z.infer<typeof ingredientSchema>;
 
-/** A non-caffeine active at a fixed dose. `mgPerServing` counts dried-material equivalents (spec 12.1). */
+/** A module active at a fixed dose. `mgPerServing` counts dried-material equivalents (spec 12.1). */
 const fixedDoseSchema = z.strictObject({
   ingredient: idSchema,
   mgPerServing: z.number().positive(),
@@ -121,17 +121,26 @@ const fixedDoseSchema = z.strictObject({
   ulMgPerDay: z.number().positive().optional(),
 });
 
+/**
+ * One entry of a base recipe (spec 14.2): the owner's reference amount per serving, in the
+ * ingredient's default form (dried root for ginseng, the plain powder for caffeine sources).
+ * The calculator scales every entry by the same factor to fill the capsule.
+ */
+const recipeEntrySchema = z.strictObject({
+  ingredient: idSchema,
+  mg: z.number().positive(),
+  /** Tolerable upper intake (EFSA) or legal daily maximum, in the same units as `mg`, if one exists. */
+  ulMgPerDay: z.number().positive().optional(),
+});
+export type RecipeEntry = z.infer<typeof recipeEntrySchema>;
+
 export const baseSchema = z
   .strictObject({
     id: idSchema,
     name: localizedTextSchema,
-    /** Ingredient that fills the capsule volume left after the actives. */
+    /** Ingredient that fills the capsule mass left after the active mix (spec 14.2). */
     filler: idSchema,
-    caffeineShare: z
-      .array(z.strictObject({ ingredient: idSchema, share: z.number().positive().max(1) }))
-      .min(1),
-    /** Actives present at the same dose in every serving and mode, e.g. ginseng (spec 12.1). */
-    fixedActives: z.array(fixedDoseSchema).optional(),
+    recipe: z.array(recipeEntrySchema).min(1),
     ...provenance,
   })
   .superRefine(requireSourcesWhenApproved);
@@ -152,14 +161,39 @@ export type Module = z.infer<typeof moduleSchema>;
 
 export const capsuleSchema = z
   .strictObject({
-    id: z.enum(['0', '00'], { error: 'capsule id must be the string "0" or "00" (quote it in YAML)' }),
+    // Spec 14.1: one serving is one size 00 capsule; size 0 is not offered.
+    id: z.enum(['00'], { error: 'capsule id must be the string "00" (quote it in YAML)' }),
+    /** Informational: the capsule's volume from the manufacturer's chart. */
     volumeMl: z.number().positive(),
+    /** Powder mass one hand-filled capsule holds; the serving is exactly this much (spec 14.1). */
+    fillMg: z.number().positive(),
     ...provenance,
   })
   .superRefine(requireSourcesWhenApproved);
 export type Capsule = z.infer<typeof capsuleSchema>;
 
-const SHARE_SUM_TOLERANCE = 1e-9;
+/**
+ * A label warning (spec 13). `kind` is for the owner's review and is never printed:
+ * regulatory = verbatim legal text; implementing = our wording of a legal requirement
+ * that sets no fixed text; monograph = our translation of a monograph.
+ */
+export const warningSchema = z
+  .strictObject({
+    id: idSchema,
+    /** general, caffeine and storage warnings are always printed; the others only with that ingredient or module. */
+    scope: z.union([
+      z.enum(['general', 'caffeine', 'storage']),
+      z.strictObject({ ingredient: idSchema }),
+      z.strictObject({ module: idSchema }),
+    ]),
+    kind: z.enum(['regulatory', 'implementing', 'monograph']),
+    text: localizedTextSchema,
+    /** Position on the label, ascending. */
+    order: z.number(),
+    ...provenance,
+  })
+  .superRefine(requireSourcesWhenApproved);
+export type LabelWarning = z.infer<typeof warningSchema>;
 
 export const datasetSchema = z
   .strictObject({
@@ -167,9 +201,10 @@ export const datasetSchema = z
     bases: z.array(baseSchema).min(1),
     modules: z.array(moduleSchema),
     capsules: z.array(capsuleSchema).min(1),
+    warnings: z.array(warningSchema),
   })
   .superRefine((data, ctx) => {
-    for (const key of ['ingredients', 'bases', 'modules', 'capsules'] as const) {
+    for (const key of ['ingredients', 'bases', 'modules', 'capsules', 'warnings'] as const) {
       const seen = new Set<string>();
       data[key].forEach((entry, index) => {
         if (seen.has(entry.id)) {
@@ -200,74 +235,67 @@ export const datasetSchema = z
       }
     };
 
+    const caffeineSources = new Set(data.ingredients.filter((i) => i.role === 'caffeine_source').map((i) => i.id));
     data.bases.forEach((base, b) => {
       expectRole(base.filler, 'filler', ['bases', b, 'filler']);
-      base.caffeineShare.forEach((entry, s) =>
-        expectRole(entry.ingredient, 'caffeine_source', ['bases', b, 'caffeineShare', s, 'ingredient']),
-      );
-      expectUnique(base.caffeineShare.map((entry) => entry.ingredient), ['bases', b, 'caffeineShare']);
-      const sum = base.caffeineShare.reduce((total, entry) => total + entry.share, 0);
-      if (Math.abs(sum - 1) > SHARE_SUM_TOLERANCE) {
-        ctx.addIssue({ code: 'custom', path: ['bases', b, 'caffeineShare'], message: `shares sum to ${sum}, expected 1` });
-      }
-      const fixed = base.fixedActives ?? [];
-      fixed.forEach((entry, f) => {
-        expectRole(entry.ingredient, 'module_active', ['bases', b, 'fixedActives', f, 'ingredient']);
+      base.recipe.forEach((entry, e) => {
+        const path = ['bases', b, 'recipe', e, 'ingredient'];
+        const role = roleOf.get(entry.ingredient);
+        if (role === undefined) {
+          ctx.addIssue({ code: 'custom', path, message: `unknown ingredient "${entry.ingredient}"` });
+        } else if (role === 'filler') {
+          ctx.addIssue({ code: 'custom', path, message: `"${entry.ingredient}" has role filler, expected caffeine_source or module_active` });
+        }
         // An extract ratio multiplies the dose a user can put in; the daily limit must then exist.
-        if (needsFormChoice.has(entry.ingredient) && entry.ulMgPerDay === undefined) {
-          ctx.addIssue({ code: 'custom', path: ['bases', b, 'fixedActives', f, 'ulMgPerDay'], message: 'fixed active needs ulMgPerDay' });
+        // Caffeine sources are limited by the caffeine caps instead.
+        if (role === 'module_active' && needsFormChoice.has(entry.ingredient) && entry.ulMgPerDay === undefined) {
+          ctx.addIssue({ code: 'custom', path: ['bases', b, 'recipe', e, 'ulMgPerDay'], message: 'recipe entry needs ulMgPerDay' });
         }
       });
-      expectUnique(fixed.map((entry) => entry.ingredient), ['bases', b, 'fixedActives']);
+      if (!base.recipe.some((entry) => caffeineSources.has(entry.ingredient))) {
+        ctx.addIssue({ code: 'custom', path: ['bases', b, 'recipe'], message: 'recipe needs at least one caffeine_source' });
+      }
+      expectUnique(base.recipe.map((entry) => entry.ingredient), ['bases', b, 'recipe']);
     });
 
-    // A fixed active's extract ratio applies to the base's dose; a module dose of the
-    // same ingredient would escape it (spec 12.5).
-    const fixedIn = new Map<string, string>();
+    const inRecipeOf = new Map<string, string>();
     for (const base of data.bases) {
-      for (const entry of base.fixedActives ?? []) if (!fixedIn.has(entry.ingredient)) fixedIn.set(entry.ingredient, base.id);
+      for (const entry of base.recipe) if (!inRecipeOf.has(entry.ingredient)) inRecipeOf.set(entry.ingredient, base.id);
     }
-    // An extract ratio scales a fixed active's mass; anywhere else it would mean nothing.
+    // An extract ratio scales a recipe entry's mass; anywhere else it would mean nothing.
     data.ingredients.forEach((ingredient, i) => {
-      if (ingredient.extractRatioOverride !== undefined && !fixedIn.has(ingredient.id)) {
+      if (ingredient.extractRatioOverride !== undefined && !inRecipeOf.has(ingredient.id)) {
         ctx.addIssue({
           code: 'custom',
           path: ['ingredients', i, 'extractRatioOverride'],
-          message: 'extractRatioOverride is only for fixed actives',
+          message: 'extractRatioOverride is only for recipe ingredients',
         });
       }
     });
 
-    // Every active must weigh at least 1 mg in the smallest batch, so it never rounds to 0 (review M5).
-    // A fixed active with an extract ratio weighs least at the maximum ratio. Computed in the same
-    // order as the calculator (mass per serving, then × servings), so the bound holds in its arithmetic.
-    const ratioMaxOf = new Map(data.ingredients.map((i) => [i.id, i.extractRatioOverride?.max ?? 1]));
-    const expectWeighable = (entry: { ingredient: string; mgPerServing: number }, ratioMax: number, path: (string | number)[]) => {
-      if ((entry.mgPerServing / ratioMax) * BATCH_SERVINGS.min < 1) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [...path, 'mgPerServing'],
-          message: `"${entry.ingredient}" weighs less than 1 mg in a batch of ${BATCH_SERVINGS.min} servings`,
-        });
-      }
-    };
-    data.bases.forEach((base, b) =>
-      (base.fixedActives ?? []).forEach((entry, f) =>
-        expectWeighable(entry, ratioMaxOf.get(entry.ingredient) ?? 1, ['bases', b, 'fixedActives', f]),
-      ),
-    );
-
+    // A module dose of a recipe ingredient would escape the recipe's extract ratio and its UL (spec 12.5).
     data.modules.forEach((module, m) => {
       module.ingredients.forEach((entry, e) => {
-        expectWeighable(entry, 1, ['modules', m, 'ingredients', e]);
         const path = ['modules', m, 'ingredients', e, 'ingredient'];
         expectRole(entry.ingredient, 'module_active', path);
-        const baseId = fixedIn.get(entry.ingredient);
+        const baseId = inRecipeOf.get(entry.ingredient);
         if (baseId !== undefined) {
-          ctx.addIssue({ code: 'custom', path, message: `"${entry.ingredient}" is a fixed active of base "${baseId}"` });
+          ctx.addIssue({ code: 'custom', path, message: `"${entry.ingredient}" is in the recipe of base "${baseId}"` });
         }
       });
       expectUnique(module.ingredients.map((entry) => entry.ingredient), ['modules', m, 'ingredients']);
+    });
+
+    const moduleIds = new Set(data.modules.map((m) => m.id));
+    data.warnings.forEach((warning, w) => {
+      const scope = warning.scope;
+      if (typeof scope === 'string') return;
+      if ('ingredient' in scope && !roleOf.has(scope.ingredient)) {
+        ctx.addIssue({ code: 'custom', path: ['warnings', w, 'scope', 'ingredient'], message: `unknown ingredient "${scope.ingredient}"` });
+      }
+      if ('module' in scope && !moduleIds.has(scope.module)) {
+        ctx.addIssue({ code: 'custom', path: ['warnings', w, 'scope', 'module'], message: `unknown module "${scope.module}"` });
+      }
     });
   });
 export type Dataset = z.infer<typeof datasetSchema>;
@@ -286,6 +314,7 @@ export function listDrafts(data: Dataset): string[] {
     ...data.bases.filter((e) => e.status === 'draft').map((e) => `base:${e.id}`),
     ...data.modules.filter((e) => e.status === 'draft').map((e) => `module:${e.id}`),
     ...data.capsules.filter((e) => e.status === 'draft').map((e) => `capsule:${e.id}`),
+    ...data.warnings.filter((e) => e.status === 'draft').map((e) => `warning:${e.id}`),
   ];
 }
 

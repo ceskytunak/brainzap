@@ -143,3 +143,7 @@ The owner also asked that users can override the default concentration of an ing
 - `panax_ginseng`: 600 mg dried root per serving. Extract ratio override 1–7:1 (the EMA monograph's dry-extract range). Users must choose the form explicitly (spec §12.5).
 - `bacopa`: optional module, 500 mg herb powder per serving.
 - `gotu_kola`: **dropped**. The EMA HMPC declined an oral-use monograph because of hepatotoxicity case reports and liver and fertility findings in rats (see modules/gotu_kola.md). It gets no data entry and no page.
+
+## Owner decision (2026-12-07)
+
+Owner decision 2026-12-07: bacopa is out of the project permanently (like B12); no modules are offered.

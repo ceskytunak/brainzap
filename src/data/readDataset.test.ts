@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { requireApprovedFromEnv } from './gate';
 import { readDatasetFromDir } from './readDataset';
-import { assertNoDrafts } from './schema';
+import { assertNoDrafts, listDrafts } from './schema';
 
 const realDir = fileURLToPath(new URL('.', import.meta.url));
-const YAML_NAMES = ['ingredients', 'bases', 'modules', 'capsules'];
+const YAML_NAMES = ['ingredients', 'bases', 'modules', 'capsules', 'warnings'];
 
 let dir: string;
 beforeEach(() => {
@@ -62,5 +62,16 @@ describe('readDatasetFromDir', () => {
 
   test('the draft seed is refused for production', () => {
     expect(() => assertNoDrafts(readDatasetFromDir(realDir))).toThrow('Production build refused');
+  });
+
+  test('the real data has label warnings, and the gate lists them as drafts', () => {
+    const data = readDatasetFromDir(realDir);
+    expect(data.warnings.length).toBeGreaterThan(0);
+    expect(listDrafts(data)).toEqual(expect.arrayContaining(data.warnings.map((w) => `warning:${w.id}`)));
+  });
+
+  test('a missing warnings file throws', () => {
+    rmSync(join(dir, 'warnings.yaml'));
+    expect(() => readDatasetFromDir(dir)).toThrow(/Missing: warnings\.yaml/);
   });
 });

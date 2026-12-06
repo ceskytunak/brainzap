@@ -1,22 +1,20 @@
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react';
 import { SCREENING_FLAGS } from '../../data/constants';
 import type { Dataset, Ingredient, ScreeningFlag } from '../../data/schema';
 import { LOCALE_TAGS, type Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
 import {
   BATCH_SERVINGS,
-  MG_PER_KG,
-  SINGLE_DOSE_CAP_MG,
+  MODE_ACTIVE_FRACTION,
   WEIGHT_KG,
   type CalculatorInput,
-  type CapsuleSizeId,
-  type IngredientOverride,
   type InputError,
   type InputField,
   type Mode,
   type Tolerance,
 } from '../../lib/calculator';
 import { errorElementId } from './errorIds';
+import { FORM_CHOICES, kindOf, overridableIngredients, toCalculatorInput, type FormChoice } from './formInput';
 
 interface Props {
   dataset: Dataset;
@@ -24,6 +22,11 @@ interface Props {
   onSubmit: (input: CalculatorInput) => void;
   /** Called on any edit, so the caller can drop a result that no longer matches the form. */
   onEdit: () => void;
+  /**
+   * Receives the form's current input after every change (and once on mount), parsed exactly as a
+   * submit would parse it. Must be stable across renders, e.g. a state setter.
+   */
+  onInput?: (input: CalculatorInput) => void;
   /** Errors of the last submit; the offending fields get aria-invalid and a link to the error text. */
   errors: InputError[];
   /** Same prefix the outcome view uses for its error ids. */
@@ -32,27 +35,15 @@ interface Props {
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
-/** Powder at the default content, an extract with a label value, or an extract without one (spec 12.6). */
-const FORM_CHOICES = ['powder', 'extract', 'unknown'] as const;
-type FormChoice = (typeof FORM_CHOICES)[number];
+/** Spec 14.1: one serving is one size 00 capsule, so the form has no capsule select. */
+const CAPSULE_SIZE = '00';
 
-/** Strict on purpose: digits with an optional one- or two-digit decimal part, nothing else. */
-function parseDecimal(text: string): number {
-  const m = /^\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*$/.exec(text);
-  return m ? Number(`${m[1]}.${m[2] ?? '0'}`) : Number.NaN;
-}
-
-/** Which label value an ingredient takes: % caffeine for caffeine sources, n:1 for fixed actives. */
-const kindOf = (i: Ingredient) => (i.caffeineOverridePercent !== undefined ? 'caffeine' : 'ratio');
-
-export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, errors, idPrefix }: Props) {
+export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, onInput, errors, idPrefix }: Props) {
   const [screening, setScreening] = useState<ScreeningFlag[]>([]);
   const [weightKg, setWeightKg] = useState('');
   const [mode, setMode] = useState<Mode>('balanced');
   const [tolerance, setTolerance] = useState<Tolerance>('normal');
   const [baseId, setBaseId] = useState(dataset.bases[0]?.id ?? '');
-  const [moduleIds, setModuleIds] = useState<string[]>([]);
-  const [capsuleSize, setCapsuleSize] = useState<CapsuleSizeId>('00');
   const [batchServings, setBatchServings] = useState('60');
   /** Label values keyed by ingredient id, as typed. Keyed to the base's ingredients, so a base change clears them. */
   const [labelValues, setLabelValues] = useState<Record<string, string>>({});
@@ -60,17 +51,12 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
   const [formChoices, setFormChoices] = useState<Record<string, FormChoice>>({});
   const [overridesOpen, setOverridesOpen] = useState(false);
 
-  const base = dataset.bases.find((b) => b.id === baseId);
-  const overridable = (
-    base ? [...base.caffeineShare.map((e) => e.ingredient), ...(base.fixedActives ?? []).map((e) => e.ingredient)] : []
-  )
-    .map((id) => dataset.ingredients.find((i) => i.id === id))
-    .filter((i): i is Ingredient => i !== undefined && (i.caffeineOverridePercent !== undefined || i.extractRatioOverride !== undefined));
+  const overridable = overridableIngredients(dataset, baseId);
   const required = overridable.filter((i) => i.formChoiceRequired === true);
   const optional = overridable.filter((i) => i.formChoiceRequired !== true);
 
   const numbers = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
-  const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
+  const modeParams = (m: Mode) => ({ beetrootPercent: numbers.format(Math.round((1 - MODE_ACTIVE_FRACTION[m]) * 100)) });
   const isInvalid = (field: InputField) => errors.some((e) => e.field === field && e.ingredientId === undefined);
   const errorId = (field: InputField) => (isInvalid(field) ? `${idPrefix}-error-${field}` : undefined);
   const isChoiceCode = (e: InputError) =>
@@ -95,42 +81,25 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
 
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
+  // The one parse of the form, shared by the live report and the submit, so they cannot disagree.
+  const input = useMemo(
+    () =>
+      toCalculatorInput(
+        { screening, weightKg, mode, tolerance, baseId, capsuleSize: CAPSULE_SIZE, batchServings, labelValues, formChoices },
+        dataset,
+      ),
+    [dataset, screening, weightKg, mode, tolerance, baseId, batchServings, labelValues, formChoices],
+  );
+
+  // Report the input on every change. Effects of a discrete event (a keystroke, a click) are flushed
+  // before the browser paints, so the caller never paints a label computed from the previous input.
+  useEffect(() => {
+    onInput?.(input);
+  }, [onInput, input]);
+
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
-    const overrides: IngredientOverride[] = [];
-    const confirmedDefaults: string[] = [];
-    const unknownExtracts: string[] = [];
-    for (const i of overridable) {
-      const text = labelValues[i.id] ?? '';
-      if (i.formChoiceRequired === true) {
-        // No choice sends nothing, so validation reports form_choice_missing.
-        if (formChoices[i.id] === 'powder') confirmedDefaults.push(i.id);
-        // An extract without a label value is sent as such; validation refuses it (spec 12.6).
-        if (formChoices[i.id] === 'unknown') unknownExtracts.push(i.id);
-        if (formChoices[i.id] !== 'extract') continue;
-      } else if (text.trim() === '') {
-        continue;
-      }
-      // A malformed value becomes NaN, which validation rejects as out of range for this ingredient.
-      overrides.push(
-        kindOf(i) === 'caffeine'
-          ? { ingredientId: i.id, caffeinePercent: parseDecimal(text) }
-          : { ingredientId: i.id, extractRatio: parseDecimal(text) },
-      );
-    }
-    onSubmit({
-      weightKg: parseDecimal(weightKg),
-      mode,
-      tolerance,
-      screening,
-      baseId,
-      moduleIds,
-      capsuleSize,
-      batchServings: Number(batchServings),
-      overrides,
-      confirmedDefaults,
-      unknownExtracts,
-    });
+    onSubmit(input);
   }
 
   function labelValueField(i: Ingredient) {
@@ -190,8 +159,9 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
       </label>
       <p id={`${idPrefix}-weight-hint`}>{t(locale, 'calc.weight.hint', WEIGHT_KG)}</p>
 
-      <fieldset>
+      <fieldset aria-describedby={`${idPrefix}-mode-hint`}>
         <legend>{t(locale, 'calc.mode.legend')}</legend>
+        <p id={`${idPrefix}-mode-hint`}>{t(locale, 'calc.mode.hint')}</p>
         {MODES.map((m) => (
           <label key={m}>
             <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} />
@@ -267,26 +237,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
         </details>
       )}
 
-      {dataset.modules.length > 0 && (
-        <fieldset>
-          <legend>{t(locale, 'calc.modules.legend')}</legend>
-          {dataset.modules.map((m) => (
-            <label key={m.id}>
-              <input type="checkbox" checked={moduleIds.includes(m.id)} onChange={() => setModuleIds((ids) => toggle(ids, m.id))} />
-              {m.name[locale]}
-            </label>
-          ))}
-        </fieldset>
-      )}
-
-      <label>
-        {t(locale, 'calc.capsule')}
-        <select value={capsuleSize} onChange={(e) => setCapsuleSize(e.target.value as CapsuleSizeId)}>
-          {dataset.capsules.map((c) => (
-            <option key={c.id} value={c.id}>{t(locale, 'calc.capsule.option', { id: c.id })}</option>
-          ))}
-        </select>
-      </label>
+      {/* Modules are not offered in v3 (spec 14.5), so the form has no module section. */}
 
       <label>
         {t(locale, 'calc.batch')}

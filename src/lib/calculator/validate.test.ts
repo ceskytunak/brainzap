@@ -9,7 +9,7 @@ const valid: CalculatorInput = {
   mode: 'balanced',
   tolerance: 'normal',
   screening: [],
-  baseId: 'easy',
+  baseId: 'strong',
   moduleIds: [],
   capsuleSize: '00',
   batchServings: 100,
@@ -41,13 +41,15 @@ describe('validateInput', () => {
     expect(errorsFor({ capsuleSize: '000' })).toEqual([{ field: 'capsuleSize', code: 'unknown_id' }]);
     expect(errorsFor({ moduleIds: ['nope'] })).toEqual([{ field: 'moduleIds', code: 'unknown_id' }]);
   });
-  test('duplicate modules are rejected', () =>
-    expect(errorsFor({ moduleIds: ['bacopa', 'bacopa'] })).toEqual([{ field: 'moduleIds', code: 'duplicate' }]),
-  );
+  test('modules are not offered in v3: any module id is rejected (spec 14.5)', () => {
+    expect(errorsFor({ moduleIds: ['theanine'] })).toEqual([{ field: 'moduleIds', code: 'unknown_id' }]);
+    expect(errorsFor({ moduleIds: ['bacopa', 'bacopa'] })).toEqual([{ field: 'moduleIds', code: 'unknown_id' }]);
+    expect(errorsFor({ moduleIds: 'bacopa' })).toEqual([{ field: 'moduleIds', code: 'unknown_id' }]);
+  });
 });
 
 describe('validateInput: overrides (spec 12.2)', () => {
-  const g = { ...valid, baseId: 'with_ginseng' };
+  const g = { ...valid, baseId: 'easy' };
   // Ginseng needs a form choice (spec 12.5): a ginseng override, or else the confirmed default powder.
   const choiceFor = (overrides: unknown) =>
     Array.isArray(overrides) && overrides.some((o) => o?.ingredientId === 'panax_ginseng') ? [] : ['panax_ginseng'];
@@ -71,11 +73,11 @@ describe('validateInput: overrides (spec 12.2)', () => {
     expect(codes([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: Number.NaN }])).toEqual(['out_of_range']);
   });
   test('ingredients outside the chosen base, unknown ids and ingredients without bounds are not overridable', () => {
-    expect(codes([{ ingredientId: 'guarana', caffeinePercent: 10 }])).toEqual(['not_overridable']);
+    expect(codes([{ ingredientId: 'bacopa', caffeinePercent: 10 }])).toEqual(['not_overridable']);
     expect(codes([{ ingredientId: 'nope', caffeinePercent: 10 }])).toEqual(['not_overridable']);
+    expect(codes([{ ingredientId: 'vitamin_b6', caffeinePercent: 3 }])).toEqual(['not_overridable']);
     expect(
-      validateInput({ ...valid, baseId: 'easy', overrides: [{ ingredientId: 'matcha', caffeinePercent: 3 }] }, fixtureDataset)
-        .map((e) => e.code),
+      validateInput({ ...valid, overrides: [{ ingredientId: 'guarana', caffeinePercent: 10 }] }, fixtureDataset).map((e) => e.code),
     ).toEqual(['not_overridable']);
   });
   test('the wrong kind of value, none, or both is not overridable', () => {
@@ -95,7 +97,7 @@ describe('validateInput: overrides (spec 12.2)', () => {
 });
 
 describe('validateInput: form choice (spec 12.5)', () => {
-  const g: CalculatorInput = { ...valid, baseId: 'with_ginseng' };
+  const g: CalculatorInput = { ...valid, baseId: 'easy' };
   const errs = (patch: Record<string, unknown>) => validateInput({ ...g, ...patch } as CalculatorInput, fixtureDataset);
 
   test('a formChoiceRequired ingredient without a choice is form_choice_missing', () => {
@@ -138,15 +140,15 @@ describe('validateInput: form choice (spec 12.5)', () => {
 });
 
 describe('validateInput: override errors name the ingredient (review I2)', () => {
-  const g = { ...valid, baseId: 'with_ginseng', confirmedDefaults: ['panax_ginseng'] };
+  const g = { ...valid, baseId: 'easy', confirmedDefaults: ['panax_ginseng'] };
   const errs = (overrides: unknown) => validateInput({ ...g, overrides } as CalculatorInput, fixtureDataset);
 
   test('errors on an entry with a string id carry it', () => {
     expect(errs([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }])).toStrictEqual([
       { field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' },
     ]);
-    expect(errs([{ ingredientId: 'guarana', caffeinePercent: 10 }])).toStrictEqual([
-      { field: 'overrides', code: 'not_overridable', ingredientId: 'guarana' },
+    expect(errs([{ ingredientId: 'bacopa', caffeinePercent: 10 }])).toStrictEqual([
+      { field: 'overrides', code: 'not_overridable', ingredientId: 'bacopa' },
     ]);
     expect(errs([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99 }, { ingredientId: 'caffeine_anhydrous', caffeinePercent: 98 }])).toStrictEqual([
       { field: 'overrides', code: 'duplicate', ingredientId: 'caffeine_anhydrous' },
@@ -159,7 +161,7 @@ describe('validateInput: override errors name the ingredient (review I2)', () =>
   });
   test('two ingredients with the same code get one error each', () => {
     const overrides = [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 120 }, { ingredientId: 'panax_ginseng', extractRatio: 8 }];
-    expect(validateInput({ ...valid, baseId: 'with_ginseng', overrides }, fixtureDataset)).toEqual([
+    expect(validateInput({ ...valid, baseId: 'easy', overrides }, fixtureDataset)).toEqual([
       { field: 'overrides', code: 'out_of_range', ingredientId: 'caffeine_anhydrous' },
       { field: 'overrides', code: 'out_of_range', ingredientId: 'panax_ginseng' },
     ]);
@@ -200,7 +202,7 @@ describe('ownOverrides (review M1)', () => {
 });
 
 describe('validateInput: extract without a stated ratio or content (spec 12.6)', () => {
-  const g: CalculatorInput = { ...valid, baseId: 'with_ginseng' };
+  const g: CalculatorInput = { ...valid, baseId: 'easy' };
   const errs = (patch: Record<string, unknown>) => validateInput({ ...g, ...patch } as CalculatorInput, fixtureDataset);
 
   test('a formChoiceRequired ingredient listed as an unknown extract is refused with unknown_extract', () => {
@@ -241,7 +243,7 @@ describe('validateInput: extract without a stated ratio or content (spec 12.6)',
   test('a caffeine source with a form choice is refused the same way', () => {
     const data = structuredClone(fixtureDataset);
     data.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = true;
-    expect(validateInput({ ...valid, unknownExtracts: ['guarana'] }, data)).toStrictEqual([
+    expect(validateInput({ ...valid, baseId: 'easy', confirmedDefaults: ['panax_ginseng'], unknownExtracts: ['guarana'] }, data)).toStrictEqual([
       { field: 'overrides', code: 'unknown_extract', ingredientId: 'guarana' },
     ]);
   });
@@ -270,8 +272,8 @@ describe('validateInput: id fields must be strings (review M2)', () => {
   test.each([
     ['mode', 'balanced', 'max'],
     ['tolerance', 'low', 'normal'],
-    ['baseId', 'easy', 'with_ginseng'],
-    ['capsuleSize', '0', '00'],
+    ['baseId', 'strong', 'easy'],
+    ['capsuleSize', '000', '00'],
   ])('a %s that coerces to a valid id is rejected before any lookup', (field, first, then) => {
     expect(validateInput({ ...valid, [field]: flipping(first, then) } as unknown as CalculatorInput, fixtureDataset)).toEqual([
       { field, code: 'unknown_id' },

@@ -3,15 +3,23 @@
   role: caffeine_source
   caffeineMgPerG: { min: 985, max: 1015 }
   caffeineOverridePercent: { min: 90, max: 100 }
-  bulkDensityGPerMl: 0.4
+  bulkDensityGPerMl: 0.29
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
 - id: beetroot
   name: { cs: Červená řepa }
   role: filler
-  bulkDensityGPerMl: 0.55
+  bulkDensityGPerMl: 0.5
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
 - id: panax_ginseng
   name: { cs: Ženšen pravý (kořen) }
   role: module_active
@@ -19,4 +27,92 @@
   extractRatioOverride: { min: 1, max: 7 }
   formChoiceRequired: true
   status: draft
-  sources: []
+  sources:
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
+- id: matcha
+  name: { cs: Matcha }
+  role: caffeine_source
+  caffeineMgPerG: { min: 13.27, max: 51.8 }
+  caffeineOverridePercent: { min: 0.5, max: 6 }
+  bulkDensityGPerMl: 0.3
+  status: draft
+  sources:
+    - title: 'Unno K et al.: Stress-Reducing Function of Matcha Green Tea in Animal Experiments and Clinical Trials. Nutrients 2018;10(10):1468, Suppl. Tables S1, S2 (13.27 mg/g, lowest undiluted product)'
+      url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6213777/
+      publisher: PubMed
+      accessed: 2026-12-06
+    - title: 'Ding S et al.: Metabolic characteristics and chemical basis of matcha from cultivars with different leaf colors. Front Nutr 2026;13:1951952, Table 1 (5.18 % = 51.8 mg/g)'
+      url: https://pmc.ncbi.nlm.nih.gov/articles/PMC13724418/
+      publisher: PubMed
+      accessed: 2026-12-06
+    - title: 'BrainZap research: matcha (caffeine content 13.27–51.8 mg/g)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/ingredients/matcha.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap spec, section 12.2: allowed label caffeine content for matcha 0.5–6 %'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
+- id: guarana
+  name: { cs: Guarana (semena) }
+  role: caffeine_source
+  caffeineMgPerG: { min: 11, max: 60 }
+  caffeineOverridePercent: { min: 1, max: 50 }
+  # Spec 12.5: guarana in a base needs an explicit form choice (seed powder or extract).
+  formChoiceRequired: true
+  bulkDensityGPerMl: 0.5
+  status: draft
+  sources:
+    - title: 'EMA HMPC: Assessment report on Paullinia cupana Kunth ex H.B.K. var. sorbilis (Mart.) Ducke, semen, EMA/HMPC/897384/2011, 15. 1. 2013, section 1.1 (caffeine 1.1–5.8 %)'
+      url: https://www.ema.europa.eu/en/documents/herbal-report/final-assessment-report-paullinia-cupana-kunth-ex-hbk-var-sorbilis-mart-ducke-semen-first-version_en.pdf
+      publisher: EMA
+      accessed: 2026-12-06
+    - title: 'Schimpl FC et al.: Guarana: revisiting a highly caffeinated plant from the Amazon. J Ethnopharmacol 2013;150(1):14-31 ("up to 6% in the seeds")'
+      url: https://pubmed.ncbi.nlm.nih.gov/23981847/
+      publisher: PubMed
+      accessed: 2026-12-06
+    - title: 'BrainZap research: guarana (caffeine content 11–60 mg/g, seed powder)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/ingredients/guarana.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap spec, sections 12.2 and 12.5: allowed label caffeine content for guarana 1–50 %, required form choice'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-06
+    - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
+      publisher: other
+      accessed: 2026-12-06
+- id: nicotinamide
+  name: { cs: Nikotinamid (vitamin B3) }
+  role: module_active
+  status: draft
+  sources:
+    - title: 'EFSA: Tolerable Upper Intake Levels for Vitamins and Minerals (2006), SCF opinion on nicotinic acid and nicotinamide (niacin), 2002 (UL for nicotinamide 900 mg/day, adults)'
+      url: https://www.efsa.europa.eu/sites/default/files/efsa_rep/blobserver_assets/ndatolerableuil.pdf
+      publisher: EFSA
+      accessed: 2026-12-06
+    - title: "BrainZap research: owner's reference recipe (vitamin B3 as nicotinamide, not nicotinic acid)"
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/owner-recipe.md
+      publisher: other
+      accessed: 2026-12-06
+- id: vitamin_b6
+  name: { cs: Vitamin B6 (pyridoxin) }
+  role: module_active
+  status: draft
+  sources:
+    - title: 'EFSA NDA Panel: Scientific opinion on the tolerable upper intake level for vitamin B6. EFSA Journal 2023;21(5):e08006 (UL 12 mg/day, adults)'
+      url: https://doi.org/10.2903/j.efsa.2023.8006
+      publisher: EFSA
+      accessed: 2026-12-06
+    - title: "BrainZap research: owner's reference recipe (B6 lowered to 4 mg per serving)"
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/owner-recipe.md
+      publisher: other
+      accessed: 2026-12-06

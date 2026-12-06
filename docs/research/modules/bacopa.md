@@ -1,5 +1,7 @@
 # Bakopa, brahmi (`bacopa`)
 
+> **Owner decision 2026-12-07: bacopa is out of the project permanently (like B12); no modules are offered.**
+
 ## Identity
 - Latin / chemical name: *Bacopa monnieri* (L.) Wettst., family Plantaginaceae [1]. English names: bacopa, water hyssop [1]. The Czech name "bakopa" is the one legal-status.md searched for. I found no official source for a full Czech name.
   - **Name trap:** "Brahmi" is also used for gotu kola (*Centella asiatica*). LiverTox lists "Brahmi (a name also used for Gotu kola)" [2], and WHO lists "brahmi" among the vernacular names of *Centella asiatica* (gotu_kola.md). Content must use the Latin name.
