@@ -247,6 +247,45 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
       for (const id of new Set(data.bases.flatMap((b) => requiredIn(b.id)))) expect(runs.get(id) ?? 0, id).toBeGreaterThan(0);
     });
 
+    test('any unknownExtracts entry means the outcome is never ok (spec 12.6)', () =>
+      fc.assert(
+        fc.property(
+          validInput,
+          fc.array(fc.oneof(fc.constantFrom(...data.ingredients.map((i) => i.id)), fc.string()), { minLength: 1, maxLength: 3 }),
+          (input, unknownExtracts) => {
+            expect(calculate({ ...input, unknownExtracts }, data).kind).not.toBe('ok');
+          },
+        ),
+        { numRuns },
+      ));
+
+    test('an extract without a stated ratio or content is refused in place of any other choice (spec 12.6)', () => {
+      let refused = 0;
+      fc.assert(
+        fc.property(validInput, (input) => {
+          const base = data.bases.find((b) => b.id === input.baseId)!;
+          const required = [...base.caffeineShare, ...(base.fixedActives ?? [])]
+            .map((e) => e.ingredient)
+            .filter((id) => data.ingredients.find((i) => i.id === id)?.formChoiceRequired === true);
+          for (const id of required) {
+            refused += 1;
+            const outcome = calculate(
+              {
+                ...input,
+                overrides: (input.overrides ?? []).filter((o) => o.ingredientId !== id),
+                confirmedDefaults: (input.confirmedDefaults ?? []).filter((c) => c !== id),
+                unknownExtracts: [id],
+              },
+              data,
+            );
+            expect(outcome).toEqual({ kind: 'invalid', errors: [{ field: 'overrides', code: 'unknown_extract', ingredientId: id }] });
+          }
+        }),
+        { numRuns },
+      );
+      if (data.ingredients.some((i) => i.formChoiceRequired === true)) expect(refused).toBeGreaterThan(0);
+    });
+
     test('any screening flag always blocks', () =>
       fc.assert(
         fc.property(validInput, fc.subarray([...SCREENING_FLAGS], { minLength: 1 }), (input, screening) => {

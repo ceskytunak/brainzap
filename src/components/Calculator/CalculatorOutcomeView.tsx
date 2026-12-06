@@ -42,6 +42,10 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
     const name = nameOf(e.ingredientId);
     if (e.code === 'form_choice_missing') return t(locale, 'calc.invalid.form_choice_missing', { name });
     if (e.code === 'conflicting_choice') return t(locale, 'calc.invalid.conflicting_choice', { name });
+    if (e.code === 'unknown_extract') {
+      const kind = ingredient?.caffeineOverridePercent !== undefined ? 'caffeine' : 'ratio';
+      return t(locale, `calc.invalid.unknown_extract.${kind}`, { name });
+    }
     if (e.field === 'overrides' && e.code === 'out_of_range') {
       const bounds = ingredient?.caffeineOverridePercent ?? ingredient?.extractRatioOverride;
       if (bounds !== undefined) {
@@ -56,7 +60,9 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
     if (e.ingredientId !== undefined) return ingredientMessage({ ...e, ingredientId: e.ingredientId });
     if (e.field === 'weightKg') return t(locale, 'calc.invalid.weightKg', WEIGHT_KG);
     if (e.field === 'batchServings') return t(locale, 'calc.invalid.batchServings', BATCH_SERVINGS);
-    if (e.field === 'overrides' || e.field === 'confirmedDefaults') return t(locale, 'calc.invalid.overrides');
+    if (e.field === 'overrides' || e.field === 'confirmedDefaults' || e.field === 'unknownExtracts') {
+      return t(locale, 'calc.invalid.overrides');
+    }
     return t(locale, 'calc.invalid.other');
   };
 

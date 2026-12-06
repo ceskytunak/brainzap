@@ -352,6 +352,13 @@ describe('calculate: fixed actives and overrides (spec 12)', () => {
     });
   });
 
+  test('an extract without a stated ratio is refused, not computed (spec 12.6)', () => {
+    expect(calculate({ ...g, confirmedDefaults: [], unknownExtracts: ['panax_ginseng'] }, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' }],
+    });
+  });
+
   test('bases without fixed actives report none', () => {
     expect(ok(baseInput).fixedActives).toEqual([]);
   });

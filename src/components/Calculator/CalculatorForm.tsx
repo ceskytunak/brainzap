@@ -32,7 +32,8 @@ interface Props {
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
-const FORM_CHOICES = ['powder', 'extract'] as const;
+/** Powder at the default content, an extract with a label value, or an extract without one (spec 12.6). */
+const FORM_CHOICES = ['powder', 'extract', 'unknown'] as const;
 type FormChoice = (typeof FORM_CHOICES)[number];
 
 /** Strict on purpose: digits with an optional one- or two-digit decimal part, nothing else. */
@@ -72,10 +73,13 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
   const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
   const isInvalid = (field: InputField) => errors.some((e) => e.field === field && e.ingredientId === undefined);
   const errorId = (field: InputField) => (isInvalid(field) ? `${idPrefix}-error-${field}` : undefined);
-  const isChoiceCode = (e: InputError) => e.code === 'form_choice_missing' || e.code === 'conflicting_choice';
+  const isChoiceCode = (e: InputError) =>
+    e.code === 'form_choice_missing' || e.code === 'conflicting_choice' || e.code === 'unknown_extract';
   /** Errors about the form choice itself, shown on the radios. */
   const choiceErrors = (id: string) =>
-    errors.filter((e) => e.ingredientId === id && (isChoiceCode(e) || e.field === 'confirmedDefaults'));
+    errors.filter(
+      (e) => e.ingredientId === id && (isChoiceCode(e) || e.field === 'confirmedDefaults' || e.field === 'unknownExtracts'),
+    );
   /** Errors about the typed label value, shown on its text field. */
   const valueErrors = (id: string) =>
     errors.filter((e) => e.ingredientId === id && e.field === 'overrides' && !isChoiceCode(e));
@@ -93,11 +97,14 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
     event.preventDefault();
     const overrides: IngredientOverride[] = [];
     const confirmedDefaults: string[] = [];
+    const unknownExtracts: string[] = [];
     for (const i of overridable) {
       const text = labelValues[i.id] ?? '';
       if (i.formChoiceRequired === true) {
         // No choice sends nothing, so validation reports form_choice_missing.
         if (formChoices[i.id] === 'powder') confirmedDefaults.push(i.id);
+        // An extract without a label value is sent as such; validation refuses it (spec 12.6).
+        if (formChoices[i.id] === 'unknown') unknownExtracts.push(i.id);
         if (formChoices[i.id] !== 'extract') continue;
       } else if (text.trim() === '') {
         continue;
@@ -120,6 +127,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
       batchServings: Number(batchServings),
       overrides,
       confirmedDefaults,
+      unknownExtracts,
     });
   }
 

@@ -67,6 +67,7 @@ export function snapshotInput(raw: CalculatorInput): InputSnapshot {
     batchServings: raw.batchServings,
     overrides: overrides ?? undefined,
     confirmedDefaults: ownList(raw.confirmedDefaults),
+    unknownExtracts: ownList(raw.unknownExtracts),
   } as CalculatorInput;
   return { input, overrides };
 }
@@ -113,7 +114,7 @@ export function validateWithOverrides(
   }
 
   /** One error per (field, code, ingredient); the id is attached only when the input named one as a string. */
-  const report = (field: 'overrides' | 'confirmedDefaults', code: InputError['code'], ingredientId?: unknown) => {
+  const report = (field: 'overrides' | 'confirmedDefaults' | 'unknownExtracts', code: InputError['code'], ingredientId?: unknown) => {
     const id = typeof ingredientId === 'string' ? ingredientId : undefined;
     if (errors.some((e) => e.field === field && e.code === code && e.ingredientId === id)) return;
     errors.push(id === undefined ? { field, code } : { field, code, ingredientId: id });
@@ -149,26 +150,34 @@ export function validateWithOverrides(
     }
   }
 
-  // Explicit form choice (spec 12.5): the default powder, or a label value; never neither, never both.
-  const confirmed = input.confirmedDefaults ?? [];
-  const confirmedIds = new Set<string>();
-  const confirmedValid = Array.isArray(confirmed) && confirmed.every((id) => typeof id === 'string');
-  if (!confirmedValid) {
-    report('confirmedDefaults', 'not_overridable');
-  } else {
-    for (const id of confirmed as string[]) {
-      if (confirmedIds.has(id)) report('confirmedDefaults', 'duplicate', id);
-      confirmedIds.add(id);
-      if (!formChoiceIds.includes(id)) report('confirmedDefaults', 'not_overridable', id);
+  // Explicit form choice (spec 12.5, 12.6): the default powder, a label value, or an extract without
+  // a stated ratio or content; exactly one. The last is a choice, but one that is never computed.
+  /** The ids of a list field when it is an array of strings, else `null` after failing closed. */
+  const choiceList = (field: 'confirmedDefaults' | 'unknownExtracts', raw: unknown): Set<string> | null => {
+    const list = raw ?? [];
+    if (!Array.isArray(list) || !list.every((id) => typeof id === 'string')) {
+      report(field, 'not_overridable');
+      return null;
     }
+    const ids = new Set<string>();
+    for (const id of list as string[]) {
+      if (ids.has(id)) report(field, 'duplicate', id);
+      ids.add(id);
+      if (!formChoiceIds.includes(id)) report(field, 'not_overridable', id);
+    }
+    return ids;
+  };
+  const confirmedIds = choiceList('confirmedDefaults', input.confirmedDefaults);
+  const unknownIds = choiceList('unknownExtracts', input.unknownExtracts);
+  for (const id of unknownIds ?? []) {
+    if (formChoiceIds.includes(id)) report('overrides', 'unknown_extract', id);
   }
-  // A malformed overrides or confirmedDefaults value has already failed closed above.
-  if (overrides !== null && confirmedValid) {
+  // A malformed overrides, confirmedDefaults or unknownExtracts value has already failed closed above.
+  if (overrides !== null && confirmedIds !== null && unknownIds !== null) {
     for (const id of formChoiceIds) {
-      const isConfirmed = confirmedIds.has(id);
-      const isOverridden = overridden.has(id);
-      if (!isConfirmed && !isOverridden) report('overrides', 'form_choice_missing', id);
-      else if (isConfirmed && isOverridden) report('overrides', 'conflicting_choice', id);
+      const choices = [confirmedIds.has(id), overridden.has(id), unknownIds.has(id)].filter(Boolean).length;
+      if (choices === 0) report('overrides', 'form_choice_missing', id);
+      else if (choices > 1) report('overrides', 'conflicting_choice', id);
     }
   }
 

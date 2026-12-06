@@ -21,6 +21,11 @@ export interface CalculatorInput {
    * Every `formChoiceRequired` ingredient of the base needs exactly one choice: listed here, or overridden.
    */
   confirmedDefaults?: string[];
+  /**
+   * Ingredients for which the user has an extract without a stated ratio or caffeine content (spec 12.6).
+   * Such a product cannot be dosed safely: every entry makes the input invalid, so nothing is computed.
+   */
+  unknownExtracts?: string[];
 }
 
 /** A value the user read off the package of the product they bought (spec 12.2). Exactly one field is set. */
@@ -44,8 +49,10 @@ export interface InputError {
     | 'not_overridable'
     | 'form_choice_missing'
     /** Both the confirmed default powder and a label value for the same ingredient (spec 12.5). */
-    | 'conflicting_choice';
-  /** The ingredient an `overrides` or `confirmedDefaults` error is about, when the input named one. */
+    | 'conflicting_choice'
+    /** An extract without a stated ratio or content: refused, never computed (spec 12.6). */
+    | 'unknown_extract';
+  /** The ingredient an `overrides`, `confirmedDefaults` or `unknownExtracts` error is about, when the input named one. */
   ingredientId?: string;
 }
 

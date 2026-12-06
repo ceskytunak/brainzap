@@ -10,7 +10,7 @@ test('the calculator computes a blend in a real browser', async ({ page }) => {
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
   await page.getByLabel('Hmotnost (kg)').fill('80');
-  await page.getByRole('radio', { name: 'Prášek ze sušeného kořene (běžná forma)' }).check();
+  await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
   await page.getByRole('button', { name: 'Spočítat směs' }).click();
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
   await expect(page.getByText('Navážka pro celou šarži')).toBeVisible();
@@ -20,7 +20,7 @@ test('label values from the package are used and echoed', async ({ page }) => {
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
   await page.getByLabel('Hmotnost (kg)').fill('80');
-  await page.getByRole('radio', { name: 'Extrakt – zadám poměr z obalu' }).check();
+  await page.getByRole('radio', { name: 'Extrakt – na obalu je poměr, např. 4:1' }).check();
   await page.getByLabel(/poměr extraktu/).fill('4');
   await page.locator('summary', { hasText: 'Údaje z obalu (nepovinné)' }).click();
   await page.getByLabel(/obsah kofeinu v %/).fill('99,7');
@@ -28,6 +28,26 @@ test('label values from the package are used and echoed', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
   await expect(page.getByText(/Použité údaje z obalu: .*99,7 % kofeinu.*extrakt 4:1/)).toBeVisible();
   await expect(page.getByText('Ženšen pravý (kořen): 150 mg na dávku, odpovídá 600 mg sušeného kořene.')).toBeVisible();
+});
+
+test('an extract without a stated ratio gives no result (spec 12.6)', async ({ page }) => {
+  await page.goto('/michacka');
+  await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
+  await page.getByLabel('Hmotnost (kg)').fill('80');
+  await page.getByRole('radio', { name: 'Extrakt bez uvedeného poměru' }).check();
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(page.getByRole('heading', { name: 'Zkontrolujte prosím zadání' })).toBeVisible();
+  await expect(page.getByText(/extrakt bez uvedeného poměru nelze bezpečně dávkovat/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vaše směs' })).toHaveCount(0);
+});
+
+test('a submit without a form choice gives no result', async ({ page }) => {
+  await page.goto('/michacka');
+  await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
+  await page.getByLabel('Hmotnost (kg)').fill('80');
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(page.getByRole('heading', { name: 'Zkontrolujte prosím zadání' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vaše směs' })).toHaveCount(0);
 });
 
 test('the safety page is reachable from the footer', async ({ page }) => {

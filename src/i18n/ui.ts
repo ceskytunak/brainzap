@@ -97,10 +97,12 @@ const cs = {
     'Čistý kofein nejdřív důkladně promíchejte se zhruba stejným množstvím plnidla, pak přidávejte zbytek směsi postupně po menších dávkách a pokaždé promíchejte (postupné ředění). Jinak může část kapslí obsahovat násobek dávky kofeinu.',
   'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
   'calc.formChoice.legend': '{name}: jakou formu máte?',
-  'calc.formChoice.ratio.powder': 'Prášek ze sušeného kořene (běžná forma)',
-  'calc.formChoice.ratio.extract': 'Extrakt – zadám poměr z obalu',
-  'calc.formChoice.caffeine.powder': 'Prášek (běžný obsah kofeinu)',
-  'calc.formChoice.caffeine.extract': 'Extrakt – zadám % kofeinu z obalu',
+  'calc.formChoice.ratio.powder': 'Mletý sušený kořen – na obalu není slovo „extrakt“ ani poměr (např. 4:1)',
+  'calc.formChoice.ratio.extract': 'Extrakt – na obalu je poměr, např. 4:1',
+  'calc.formChoice.ratio.unknown': 'Extrakt bez uvedeného poměru',
+  'calc.formChoice.caffeine.powder': 'Prášek s běžným obsahem kofeinu – na obalu není uveden jiný obsah',
+  'calc.formChoice.caffeine.extract': 'Extrakt – na obalu je obsah kofeinu v %',
+  'calc.formChoice.caffeine.unknown': 'Extrakt bez uvedeného obsahu',
   'calc.override.legend': 'Údaje z obalu (nepovinné)',
   'calc.override.intro':
     'Pokud máte surovinu s jiným obsahem, než je běžný, opište údaj z obalu. Prázdné pole znamená výchozí hodnotu.',
@@ -108,6 +110,10 @@ const cs = {
   'calc.override.ratio': '{name}: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno {allowedMin}–{allowedMax})',
   'calc.invalid.overrides': 'Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.',
   'calc.invalid.form_choice_missing': 'Vyberte, jakou formu {name} máte.',
+  'calc.invalid.unknown_extract.ratio':
+    '{name}: extrakt bez uvedeného poměru nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
+  'calc.invalid.unknown_extract.caffeine':
+    '{name}: extrakt bez uvedeného obsahu kofeinu nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
   'calc.invalid.conflicting_choice': '{name}: zvolte buď prášek, nebo extrakt, ne obojí.',
   'calc.invalid.out_of_range.caffeine': '{name}: obsah kofeinu musí být číslo od {min} do {max} %.',
   'calc.invalid.out_of_range.ratio': '{name}: poměr extraktu musí být číslo od {min} do {max}.',

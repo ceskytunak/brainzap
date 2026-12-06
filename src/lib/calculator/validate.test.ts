@@ -197,3 +197,64 @@ describe('ownOverrides (review M1)', () => {
     }
   });
 });
+
+describe('validateInput: extract without a stated ratio or content (spec 12.6)', () => {
+  const g: CalculatorInput = { ...valid, baseId: 'with_ginseng' };
+  const errs = (patch: Record<string, unknown>) => validateInput({ ...g, ...patch } as CalculatorInput, fixtureDataset);
+
+  test('a formChoiceRequired ingredient listed as an unknown extract is refused with unknown_extract', () => {
+    expect(errs({ unknownExtracts: ['panax_ginseng'] })).toStrictEqual([
+      { field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+  test('an unknown extract counts as the form choice: no form_choice_missing besides it', () => {
+    expect(errs({ unknownExtracts: ['panax_ginseng'] }).map((e) => e.code)).not.toContain('form_choice_missing');
+  });
+  test('together with the confirmed default or a label value it is also conflicting_choice', () => {
+    expect(errs({ unknownExtracts: ['panax_ginseng'], confirmedDefaults: ['panax_ginseng'] })).toEqual([
+      { field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' },
+      { field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' },
+    ]);
+    expect(errs({ unknownExtracts: ['panax_ginseng'], overrides: [{ ingredientId: 'panax_ginseng', extractRatio: 4 }] })).toEqual([
+      { field: 'overrides', code: 'unknown_extract', ingredientId: 'panax_ginseng' },
+      { field: 'overrides', code: 'conflicting_choice', ingredientId: 'panax_ginseng' },
+    ]);
+  });
+  test('any other id is not_overridable', () => {
+    const notOverridable = (id: string) => ({ field: 'unknownExtracts', code: 'not_overridable', ingredientId: id });
+    // Overridable, but no form choice.
+    expect(errs({ confirmedDefaults: ['panax_ginseng'], unknownExtracts: ['caffeine_anhydrous'] })).toStrictEqual([notOverridable('caffeine_anhydrous')]);
+    // Unknown id; not in the chosen base.
+    expect(errs({ confirmedDefaults: ['panax_ginseng'], unknownExtracts: ['nope'] })).toStrictEqual([notOverridable('nope')]);
+    expect(validateInput({ ...valid, unknownExtracts: ['panax_ginseng'] }, fixtureDataset)).toStrictEqual([notOverridable('panax_ginseng')]);
+  });
+  test('a non-array or non-string entry fails closed; a repeated id is a duplicate', () => {
+    expect(errs({ unknownExtracts: 'panax_ginseng' })).toContainEqual({ field: 'unknownExtracts', code: 'not_overridable' });
+    expect(errs({ confirmedDefaults: ['panax_ginseng'], unknownExtracts: [42] })).toStrictEqual([{ field: 'unknownExtracts', code: 'not_overridable' }]);
+    expect(errs({ unknownExtracts: ['panax_ginseng', 'panax_ginseng'] })).toContainEqual({
+      field: 'unknownExtracts',
+      code: 'duplicate',
+      ingredientId: 'panax_ginseng',
+    });
+  });
+  test('a caffeine source with a form choice is refused the same way', () => {
+    const data = structuredClone(fixtureDataset);
+    data.ingredients.find((i) => i.id === 'guarana')!.formChoiceRequired = true;
+    expect(validateInput({ ...valid, unknownExtracts: ['guarana'] }, data)).toStrictEqual([
+      { field: 'overrides', code: 'unknown_extract', ingredientId: 'guarana' },
+    ]);
+  });
+  test('the list is read once, from a snapshot', () => {
+    let reads = 0;
+    const input = {
+      ...g,
+      confirmedDefaults: ['panax_ginseng'],
+      get unknownExtracts() {
+        reads += 1;
+        return reads === 1 ? ['panax_ginseng'] : [];
+      },
+    };
+    expect(validateInput(input as CalculatorInput, fixtureDataset).map((e) => e.code)).toContain('unknown_extract');
+    expect(reads).toBe(1);
+  });
+});
