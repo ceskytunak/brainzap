@@ -496,8 +496,7 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
   | guarana | 130 |
   | kofein bezvodý | 100 |
   | nikotinamid | 30 |
-  | B6 | 4 |
-  | B12 | 0,009 |
+  | B6 (pyridoxin) | 4 |
 
 - **Plná kapsle (režim max).** Všechny složky se vynásobí koeficientem `s = 600 / součet výchozích hmotností` (= 600 / 634 = 0,946372). Výchozí formy pak přesně zaplní kapsli.
 - **Režimy** určují podíl účinné směsi v kapsli. Zbytek kapsle doplní řepa.
@@ -521,7 +520,6 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
   - Ženšen: UL 2000 mg kořene.
   - B6: 12 mg (EFSA 2023).
   - Nikotinamid: 900 mg (SCF/EFSA).
-  - B12 nemá UL.
 
 ### 14.4 Ručně spočítané hodnoty (výchozí formy, zdrojované rozsahy obsahu kofeinu: bezvodý 985–1015, matcha 13,27–51,8, guarana 11–60 mg/g)
 
