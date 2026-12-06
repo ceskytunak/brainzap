@@ -122,6 +122,21 @@ const cs = {
   'calc.result.labelValue.caffeine': '{name} {percent} % kofeinu',
   'calc.result.labelValue.ratio': '{name} extrakt {ratio}:1',
   'calc.result.fixedActive': '{name}: {mg} mg na dávku, odpovídá {rootMg} mg sušeného kořene.',
+
+  'label.header': 'Domácí kofeinová směs – není určeno k prodeji ani předání',
+  'label.caffeine.serving': '(kofein {mg} mg v 1 dávce = {capsules} {capsuleUnit})',
+  'label.composition': 'Složení: {list}',
+  'label.composition.capsuleShell': 'tobolka',
+  'label.perServing.row': '{name} – {mg} mg',
+  'label.perServing.extract': '{name}, extrakt {ratio}:1 – {mg} mg, odpovídá {rootMg} mg sušeného kořene',
+  'label.perServing.caffeine': 'kofein celkem (ze všech složek) – {mg} mg',
+  'label.dosage':
+    'Doporučené denní dávkování: {capsules} {capsuleUnit} v 1 dávce, nejvýše {servings}× denně, tj. nejvýše {perDay} {perDayUnit} za den.',
+  'label.unit.capsule.one': 'kapsle',
+  'label.unit.capsule.few': 'kapsle',
+  'label.unit.capsule.other': 'kapslí',
+  'label.writeIn.madeOn': 'Vyrobeno dne',
+  'label.writeIn.useBy': 'Spotřebujte do',
 } as const;
 
 export const ui = { cs } satisfies Record<Locale, Record<keyof typeof cs, string>>;

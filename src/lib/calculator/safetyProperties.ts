@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, test } from 'vitest';
 import { SCREENING_FLAGS, type Dataset, type ScreeningFlag } from '../../data/schema';
+import { buildLabel } from '../label/buildLabel';
 import { calculate } from './calculate';
 import type { CalculatorInput, CalculatorResult, CapsuleSizeId, IngredientOverride, Mode, Tolerance } from './types';
 
@@ -317,6 +318,36 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
       );
       if (data.ingredients.some((i) => i.formChoiceRequired === true)) expect(refused).toBeGreaterThan(0);
     });
+
+    test('every label number equals the result number, and the label caffeine is at most 200 mg (spec 13.4)', () =>
+      forEveryResult((input, r) => {
+        const l = buildLabel(input, r, data);
+        const caffeine = r.caffeinePerServingMg.max;
+        expect(l.caffeineStatement.caffeineMgPerServing).toBe(caffeine);
+        expect(l.perServing.caffeineMg).toBe(caffeine);
+        expect(l.caffeineStatement.caffeineMgPerServing).toBeLessThanOrEqual(SPEC_SINGLE_DOSE_MG);
+        expect(l.caffeineStatement.capsulesPerServing).toBe(r.capsulesPerServing);
+        expect(l.dosage).toMatchObject({
+          servingsPerDay: r.maxServingsPerDay,
+          capsulesPerServing: r.capsulesPerServing,
+          capsulesPerDay: r.maxServingsPerDay * r.capsulesPerServing,
+        });
+        // Every ingredient that is in the blend has exactly its result mass, and nothing else is listed.
+        const inBlend = r.perServing.filter((a) => a.mg > 0);
+        expect(l.perServing.rows.map((row) => row.ingredientId).sort()).toEqual(inBlend.map((a) => a.ingredientId).sort());
+        expect(l.composition.ingredientIds).toEqual(l.perServing.rows.map((row) => row.ingredientId));
+        for (const row of l.perServing.rows) {
+          expect(row.mg).toBe(r.perServing.find((a) => a.ingredientId === row.ingredientId)!.mg);
+          const fixed = r.fixedActives.find((f) => f.ingredientId === row.ingredientId);
+          expect(row.rootEquivalentMg).toBe(fixed?.rootEquivalentMg);
+          expect(row.extractRatio).toBe(fixed?.extractRatio);
+        }
+        for (let i = 1; i < l.perServing.rows.length; i++) {
+          expect(l.perServing.rows[i]!.mg).toBeLessThanOrEqual(l.perServing.rows[i - 1]!.mg);
+        }
+        if (r.labelValues.length === 0) expect(l.labelValues).toBeNull();
+        else expect(l.labelValues?.values).toEqual(r.labelValues);
+      }));
 
     test('any screening flag always blocks', () =>
       fc.assert(
