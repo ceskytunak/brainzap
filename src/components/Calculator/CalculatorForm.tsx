@@ -1,19 +1,33 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { SCREENING_FLAGS, type Dataset, type ScreeningFlag } from '../../data/schema';
-import type { Locale } from '../../i18n/config';
+import { LOCALE_TAGS, type Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
-import type { CalculatorInput, CapsuleSizeId, Mode, Tolerance } from '../../lib/calculator';
+import {
+  BATCH_SERVINGS,
+  MG_PER_KG,
+  SINGLE_DOSE_CAP_MG,
+  WEIGHT_KG,
+  type CalculatorInput,
+  type CapsuleSizeId,
+  type InputField,
+  type Mode,
+  type Tolerance,
+} from '../../lib/calculator';
 
 interface Props {
   dataset: Dataset;
   locale: Locale;
   onSubmit: (input: CalculatorInput) => void;
+  /** Called on any edit, so the caller can drop a result that no longer matches the form. */
+  onEdit: () => void;
+  /** Fields the last submit rejected; they get aria-invalid and a link to the error text. */
+  invalidFields: InputField[];
 }
 
 const MODES: Mode[] = ['light', 'balanced', 'max'];
 const TOLERANCES: Tolerance[] = ['normal', 'low'];
 
-export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
+export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, invalidFields }: Props) {
   const [screening, setScreening] = useState<ScreeningFlag[]>([]);
   const [weightKg, setWeightKg] = useState('');
   const [mode, setMode] = useState<Mode>('balanced');
@@ -23,12 +37,19 @@ export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
   const [capsuleSize, setCapsuleSize] = useState<CapsuleSizeId>('00');
   const [batchServings, setBatchServings] = useState('60');
 
+  const numbers = new Intl.NumberFormat(LOCALE_TAGS[locale], { maximumFractionDigits: 2 });
+  const modeParams = (m: Mode) => ({ mgPerKg: numbers.format(MG_PER_KG[m]), capMg: numbers.format(SINGLE_DOSE_CAP_MG) });
+  const isInvalid = (field: InputField) => invalidFields.includes(field);
+  const errorId = (field: InputField) => (isInvalid(field) ? `calc-error-${field}` : undefined);
+
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-  function handleSubmit(event: FormEvent) {
+  function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
+    // Strict on purpose: digits with an optional one- or two-digit decimal part, nothing else.
+    const m = /^\s*(\d{1,3})(?:[.,](\d{1,2}))?\s*$/.exec(weightKg);
     onSubmit({
-      weightKg: Number.parseFloat(weightKg.replace(',', '.')),
+      weightKg: m ? Number(`${m[1]}.${m[2] ?? '0'}`) : Number.NaN,
       mode,
       tolerance,
       screening,
@@ -40,12 +61,12 @@ export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="calc-form">
+    <form onSubmit={handleSubmit} onChange={onEdit} noValidate className="calc-form">
       <fieldset>
-        <legend>{t(locale, 'calc.screening.legend')}</legend>
+        <legend tabIndex={-1}>{t(locale, 'calc.screening.legend')}</legend>
         {SCREENING_FLAGS.map((flag) => (
           <label key={flag}>
-            <input type="checkbox" checked={screening.includes(flag)} onChange={() => setScreening(toggle(screening, flag))} />
+            <input type="checkbox" checked={screening.includes(flag)} onChange={() => setScreening((s) => toggle(s, flag))} />
             {t(locale, `calc.screening.${flag}`)}
           </label>
         ))}
@@ -53,15 +74,24 @@ export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
 
       <label>
         {t(locale, 'calc.weight')}
-        <input type="text" inputMode="decimal" required value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
+        <input
+          type="text"
+          inputMode="decimal"
+          required
+          value={weightKg}
+          aria-invalid={isInvalid('weightKg') || undefined}
+          aria-describedby={['calc-weight-hint', errorId('weightKg')].filter(Boolean).join(' ')}
+          onChange={(e) => setWeightKg(e.target.value)}
+        />
       </label>
+      <p id="calc-weight-hint">{t(locale, 'calc.weight.hint', WEIGHT_KG)}</p>
 
       <fieldset>
         <legend>{t(locale, 'calc.mode.legend')}</legend>
         {MODES.map((m) => (
           <label key={m}>
             <input type="radio" name="mode" checked={mode === m} onChange={() => setMode(m)} />
-            {t(locale, `calc.mode.${m}`)}
+            {t(locale, `calc.mode.${m}`, modeParams(m))}
           </label>
         ))}
       </fieldset>
@@ -92,7 +122,7 @@ export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
           <legend>{t(locale, 'calc.modules.legend')}</legend>
           {dataset.modules.map((m) => (
             <label key={m.id}>
-              <input type="checkbox" checked={moduleIds.includes(m.id)} onChange={() => setModuleIds(toggle(moduleIds, m.id))} />
+              <input type="checkbox" checked={moduleIds.includes(m.id)} onChange={() => setModuleIds((ids) => toggle(ids, m.id))} />
               {m.name[locale]}
             </label>
           ))}
@@ -103,14 +133,24 @@ export default function CalculatorForm({ dataset, locale, onSubmit }: Props) {
         {t(locale, 'calc.capsule')}
         <select value={capsuleSize} onChange={(e) => setCapsuleSize(e.target.value as CapsuleSizeId)}>
           {dataset.capsules.map((c) => (
-            <option key={c.id} value={c.id}>{c.id}</option>
+            <option key={c.id} value={c.id}>{t(locale, 'calc.capsule.option', { id: c.id })}</option>
           ))}
         </select>
       </label>
 
       <label>
         {t(locale, 'calc.batch')}
-        <input type="number" min={10} max={200} step={1} required value={batchServings} onChange={(e) => setBatchServings(e.target.value)} />
+        <input
+          type="number"
+          min={BATCH_SERVINGS.min}
+          max={BATCH_SERVINGS.max}
+          step={1}
+          required
+          value={batchServings}
+          aria-invalid={isInvalid('batchServings') || undefined}
+          aria-describedby={errorId('batchServings')}
+          onChange={(e) => setBatchServings(e.target.value)}
+        />
       </label>
 
       <button type="submit">{t(locale, 'calc.submit')}</button>

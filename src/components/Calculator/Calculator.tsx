@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dataset } from '../../data/schema';
 import type { Locale } from '../../i18n/config';
 import { t } from '../../i18n/ui';
-import { calculate, type CalculatorOutcome } from '../../lib/calculator';
+import { calculate, type CalculatorInput, type CalculatorOutcome } from '../../lib/calculator';
 import CalculatorForm from './CalculatorForm';
 import CalculatorOutcomeView from './CalculatorOutcomeView';
 
@@ -12,9 +12,27 @@ interface Props {
   locale: Locale;
 }
 
+interface Computed {
+  input: CalculatorInput;
+  outcome: CalculatorOutcome;
+}
+
 export default function Calculator({ dataset, locale }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
-  const [outcome, setOutcome] = useState<CalculatorOutcome | null>(null);
+  const [computed, setComputed] = useState<Computed | null>(null);
+  const [submitCount, setSubmitCount] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const liveRef = useRef<HTMLDivElement>(null);
+
+  // After the disclaimer, move focus into the form so keyboard users do not lose their place.
+  useEffect(() => {
+    if (acknowledged) rootRef.current?.querySelector<HTMLElement>('legend')?.focus();
+  }, [acknowledged]);
+
+  // After each submit, move focus to the outcome heading.
+  useEffect(() => {
+    if (submitCount > 0) liveRef.current?.querySelector<HTMLElement>('h2')?.focus();
+  }, [submitCount]);
 
   if (!acknowledged) {
     return (
@@ -25,10 +43,31 @@ export default function Calculator({ dataset, locale }: Props) {
     );
   }
 
+  const invalidFields = computed?.outcome.kind === 'invalid' ? computed.outcome.errors.map((e) => e.field) : [];
+
   return (
-    <div className="calc">
-      <CalculatorForm dataset={dataset} locale={locale} onSubmit={(input) => setOutcome(calculate(input, dataset))} />
-      {outcome && <CalculatorOutcomeView outcome={outcome} dataset={dataset} locale={locale} />}
+    <div className="calc" ref={rootRef}>
+      <CalculatorForm
+        dataset={dataset}
+        locale={locale}
+        invalidFields={invalidFields}
+        onEdit={() => setComputed(null)}
+        onSubmit={(input) => {
+          setComputed({ input, outcome: calculate(input, dataset) });
+          setSubmitCount((n) => n + 1);
+        }}
+      />
+      <div aria-live="polite" aria-atomic="true" ref={liveRef}>
+        {computed && (
+          <CalculatorOutcomeView
+            key={submitCount}
+            outcome={computed.outcome}
+            input={computed.input}
+            dataset={dataset}
+            locale={locale}
+          />
+        )}
+      </div>
     </div>
   );
 }
