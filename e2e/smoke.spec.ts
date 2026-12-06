@@ -50,6 +50,36 @@ test('a submit without a form choice gives no result', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Vaše směs' })).toHaveCount(0);
 });
 
+test('a ratio typed for the extract is dropped when switching back to the root powder (review M7)', async ({ page }) => {
+  await page.goto('/michacka');
+  await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
+  await page.getByLabel('Hmotnost (kg)').fill('80');
+  await page.getByRole('radio', { name: 'Extrakt – na obalu je poměr, např. 4:1' }).check();
+  await page.getByLabel(/poměr extraktu/).fill('4');
+  await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(page.getByRole('heading', { name: 'Vaše směs' })).toBeVisible();
+  await expect(page.getByText(/Použité údaje z obalu/)).toHaveCount(0);
+  await expect(page.getByText('Ženšen pravý (kořen): 600 mg na dávku, odpovídá 600 mg sušeného kořene.')).toBeVisible();
+});
+
+test('the optional details reopen on a resubmit that flags them again (review M1)', async ({ page }) => {
+  await page.goto('/michacka');
+  await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
+  await page.getByLabel('Hmotnost (kg)').fill('80');
+  await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
+  const details = page.locator('details.calc-overrides');
+  await details.locator('summary').click();
+  await page.getByLabel(/obsah kofeinu v %/).fill('120');
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(details).toHaveAttribute('open', '');
+  await details.locator('summary').click();
+  await expect(details).not.toHaveAttribute('open');
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  await expect(page.getByText(/obsah kofeinu musí být číslo od 90 do 100 %/)).toBeVisible();
+  await expect(details).toHaveAttribute('open', '');
+});
+
 test('the safety page is reachable from the footer', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Bezpečnost' }).click();

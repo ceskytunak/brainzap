@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { fixtureDataset } from './__fixtures__/dataset';
+import { calculate } from './calculate';
 import type { CalculatorInput } from './types';
 import { ownOverrides, validateInput } from './validate';
 
@@ -256,5 +257,28 @@ describe('validateInput: extract without a stated ratio or content (spec 12.6)',
     };
     expect(validateInput(input as CalculatorInput, fixtureDataset).map((e) => e.code)).toContain('unknown_extract');
     expect(reads).toBe(1);
+  });
+});
+
+describe('validateInput: id fields must be strings (review M2)', () => {
+  /** Coerces to `first` on its first string conversion and to `then` on every later one. */
+  const flipping = (first: string, then: string) => {
+    let reads = 0;
+    return { toString: () => (reads++ === 0 ? first : then) };
+  };
+
+  test.each([
+    ['mode', 'balanced', 'max'],
+    ['tolerance', 'low', 'normal'],
+    ['baseId', 'easy', 'with_ginseng'],
+    ['capsuleSize', '0', '00'],
+  ])('a %s that coerces to a valid id is rejected before any lookup', (field, first, then) => {
+    expect(validateInput({ ...valid, [field]: flipping(first, then) } as unknown as CalculatorInput, fixtureDataset)).toEqual([
+      { field, code: 'unknown_id' },
+    ]);
+    expect(calculate({ ...valid, [field]: flipping(first, then) } as unknown as CalculatorInput, fixtureDataset)).toEqual({
+      kind: 'invalid',
+      errors: [{ field, code: 'unknown_id' }],
+    });
   });
 });

@@ -345,7 +345,7 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     await openWith('Se ženšenem');
     await submit();
     expect(screen.queryByRole('heading', { name: 'Vaše směs' })).toBeNull();
-    const message = screen.getByText('Vyberte, jakou formu Ženšen máte.');
+    const message = screen.getByText('Ženšen: vyberte, jakou formu máte.');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Zkontrolujte prosím zadání' }));
     for (const name of [POWDER, EXTRACT, UNKNOWN]) {
       const radio = screen.getByRole('radio', { name });
@@ -442,6 +442,31 @@ describe('form choice and label values (spec 12.2, 12.5)', () => {
     expect(screen.getByRole('radio', { name: POWDER }).getAttribute('aria-invalid')).toBeNull();
   });
 
+  test('the optional details reopen on every submit that flags one of their fields (review M1)', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await userEvent.type(caffeineField(), '120');
+    await submit();
+    const details = caffeineField().closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    await userEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(false);
+    await submit(); // without editing anything
+    expect(screen.getByText('Kofein bezvodý: obsah kofeinu musí být číslo od 90 do 100 %.')).toBeTruthy();
+    expect(details.open).toBe(true);
+  });
+
+  test('a ratio typed for the extract is not used after switching back to the root powder (review M7)', async () => {
+    await openWith('Se ženšenem');
+    await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
+    await userEvent.type(ratioField(), '4');
+    await userEvent.click(screen.getByRole('radio', { name: POWDER }));
+    await submit();
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    expect(screen.queryByText(/Použité údaje z obalu/)).toBeNull();
+    expect(screen.getByText('Ženšen: 400 mg na dávku, odpovídá 400 mg sušeného kořene.')).toBeTruthy();
+  });
+
   test('changing the base clears label values and form choices', async () => {
     await openWith('Se ženšenem');
     await userEvent.click(screen.getByRole('radio', { name: EXTRACT }));
@@ -478,7 +503,7 @@ describe('ingredient errors in the outcome view', () => {
     ]);
     const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
-      'Vyberte, jakou formu Ženšen máte.',
+      'Ženšen: vyberte, jakou formu máte.',
       'Guarana: obsah kofeinu musí být číslo od 1 do 50 %.',
       'Matcha: tento údaj z obalu nelze použít. Obnovte prosím stránku.',
     ]);

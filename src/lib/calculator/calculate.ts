@@ -39,6 +39,10 @@ export function maxWholeUnits(limit: number, perUnit: number, cap: number): numb
 /**
  * Rounds DOWN to a multiple of 1 / `steps`, and never returns more than `value`, even where the
  * product `value × steps` rounds up to a whole number in floating point.
+ *
+ * On an exact decimal it may lose one step: 0.29 × 100 = 28.999999999999996 floors to 0.28, not 0.29.
+ * That is intentional (review M6): it can only weigh out less, never more. Do NOT "fix" it with
+ * Math.round, which would round some values up and could push a batch over a caffeine cap or a UL.
  */
 function floorTo(value: number, steps: number): number {
   const whole = Math.floor(value * steps);

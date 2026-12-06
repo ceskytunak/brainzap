@@ -85,11 +85,13 @@ export default function CalculatorForm({ dataset, locale, onSubmit, onEdit, erro
     errors.filter((e) => e.ingredientId === id && e.field === 'overrides' && !isChoiceCode(e));
   const describedBy = (list: InputError[]) => list.map((e) => errorElementId(idPrefix, e)).join(' ') || undefined;
 
-  // A rejected optional label value must be visible, so the details open when one is flagged.
+  // A rejected optional label value must be visible, so the details open on every submit that flags
+  // one, even if the user collapsed them after the previous submit (review M1). Each submit hands in
+  // a new errors array, so the effect runs once per submit.
   const optionalFlagged = optional.some((i) => valueErrors(i.id).length > 0);
   useEffect(() => {
     if (optionalFlagged) setOverridesOpen(true);
-  }, [optionalFlagged]);
+  }, [errors, optionalFlagged]);
 
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 

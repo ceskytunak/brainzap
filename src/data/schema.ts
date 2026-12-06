@@ -7,6 +7,7 @@ import { z } from 'zod';
  */
 
 import { SCREENING_FLAGS } from './constants';
+import { BATCH_SERVINGS } from '../lib/calculator/constants';
 
 export { SCREENING_FLAGS };
 export const screeningFlagSchema = z.enum(SCREENING_FLAGS);
@@ -237,8 +238,28 @@ export const datasetSchema = z
       }
     });
 
+    // Every active must weigh at least 1 mg in the smallest batch, so it never rounds to 0 (review M5).
+    // A fixed active with an extract ratio weighs least at the maximum ratio. Computed in the same
+    // order as the calculator (mass per serving, then × servings), so the bound holds in its arithmetic.
+    const ratioMaxOf = new Map(data.ingredients.map((i) => [i.id, i.extractRatioOverride?.max ?? 1]));
+    const expectWeighable = (entry: { ingredient: string; mgPerServing: number }, ratioMax: number, path: (string | number)[]) => {
+      if ((entry.mgPerServing / ratioMax) * BATCH_SERVINGS.min < 1) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [...path, 'mgPerServing'],
+          message: `"${entry.ingredient}" weighs less than 1 mg in a batch of ${BATCH_SERVINGS.min} servings`,
+        });
+      }
+    };
+    data.bases.forEach((base, b) =>
+      (base.fixedActives ?? []).forEach((entry, f) =>
+        expectWeighable(entry, ratioMaxOf.get(entry.ingredient) ?? 1, ['bases', b, 'fixedActives', f]),
+      ),
+    );
+
     data.modules.forEach((module, m) => {
       module.ingredients.forEach((entry, e) => {
+        expectWeighable(entry, 1, ['modules', m, 'ingredients', e]);
         const path = ['modules', m, 'ingredients', e, 'ingredient'];
         expectRole(entry.ingredient, 'module_active', path);
         const baseId = fixedIn.get(entry.ingredient);

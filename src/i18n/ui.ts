@@ -109,7 +109,7 @@ const cs = {
   'calc.override.caffeine': '{name}: obsah kofeinu v % (výchozí {min}–{max} %, povoleno {allowedMin}–{allowedMax} %)',
   'calc.override.ratio': '{name}: poměr extraktu z obalu, např. 4 pro 4:1 (povoleno {allowedMin}–{allowedMax})',
   'calc.invalid.overrides': 'Některý údaj z obalu je mimo povolený rozsah nebo ho nelze použít.',
-  'calc.invalid.form_choice_missing': 'Vyberte, jakou formu {name} máte.',
+  'calc.invalid.form_choice_missing': '{name}: vyberte, jakou formu máte.',
   'calc.invalid.unknown_extract.ratio':
     '{name}: extrakt bez uvedeného poměru nelze bezpečně dávkovat. Pro takový výrobek směs nepočítejte.',
   'calc.invalid.unknown_extract.caffeine':

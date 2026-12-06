@@ -100,10 +100,17 @@ export function validateWithOverrides(
     errors.push({ field: 'batchServings', code: 'out_of_range' });
   }
 
-  if (!Object.hasOwn(MG_PER_KG, input.mode)) errors.push({ field: 'mode', code: 'unknown_id' });
-  if (!Object.hasOwn(TOLERANCE_FACTOR, input.tolerance)) errors.push({ field: 'tolerance', code: 'unknown_id' });
-  if (!data.bases.some((b) => b.id === input.baseId)) errors.push({ field: 'baseId', code: 'unknown_id' });
-  if (!data.capsules.some((c) => c.id === input.capsuleSize)) errors.push({ field: 'capsuleSize', code: 'unknown_id' });
+  // Ids must be strings before any lookup: an object with its own toString could otherwise validate
+  // as one id and compute as another (review M2).
+  const isString = (value: unknown): value is string => typeof value === 'string';
+  if (!isString(input.mode) || !Object.hasOwn(MG_PER_KG, input.mode)) errors.push({ field: 'mode', code: 'unknown_id' });
+  if (!isString(input.tolerance) || !Object.hasOwn(TOLERANCE_FACTOR, input.tolerance)) {
+    errors.push({ field: 'tolerance', code: 'unknown_id' });
+  }
+  if (!isString(input.baseId) || !data.bases.some((b) => b.id === input.baseId)) errors.push({ field: 'baseId', code: 'unknown_id' });
+  if (!isString(input.capsuleSize) || !data.capsules.some((c) => c.id === input.capsuleSize)) {
+    errors.push({ field: 'capsuleSize', code: 'unknown_id' });
+  }
 
   if (!Array.isArray(input.moduleIds)) {
     errors.push({ field: 'moduleIds', code: 'unknown_id' });

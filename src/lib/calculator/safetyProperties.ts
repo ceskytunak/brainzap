@@ -179,6 +179,12 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         for (const b of r.batch) expect(b.grams).toBeGreaterThanOrEqual(0);
       }));
 
+    test('no active rounds to 0 in a batch (review M5)', () =>
+      forEveryResult((_, r) => {
+        const roleOf = new Map(data.ingredients.map((i) => [i.id, i.role]));
+        for (const b of r.batch) if (roleOf.get(b.ingredientId) !== 'filler') expect(b.grams, b.ingredientId).toBeGreaterThan(0);
+      }));
+
     test('modes are ordered light ≤ balanced ≤ max', () =>
       fc.assert(
         fc.property(validInput, (input) => {

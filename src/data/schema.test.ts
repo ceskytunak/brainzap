@@ -289,3 +289,33 @@ describe('spec 12.5: form choice and fixed actives', () => {
     expect(inModules.filter((id) => fixed.has(id))).toEqual([]);
   });
 });
+
+describe('review M5: no active rounds to 0 in a batch', () => {
+  const raw = () => clone() as any;
+  const ginseng = (data: any) => data.bases.find((b: any) => b.id === 'with_ginseng').fixedActives[0];
+
+  test('a module dose below 1 mg in a batch of the minimum size (10 servings) is rejected', () => {
+    const data = raw();
+    data.modules.find((m: any) => m.id === 'b_vitamins').ingredients[0].mgPerServing = 0.09; // 0.9 mg per 10 servings
+    expect(() => parseDataset(data)).toThrow(/less than 1 mg in a batch of 10 servings/);
+    data.modules.find((m: any) => m.id === 'b_vitamins').ingredients[0].mgPerServing = 0.1; // exactly 1 mg
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+  test('a fixed active counts its physical mass at the maximum extract ratio', () => {
+    const data = raw();
+    ginseng(data).mgPerServing = 0.6; // 0.6 / 7 × 10 = 0.857 mg of extract
+    expect(() => parseDataset(data)).toThrow(/less than 1 mg in a batch of 10 servings/);
+    ginseng(data).mgPerServing = 7; // 7 / 7 × 10 = 10 mg
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+  test('a fixed active without an extract ratio counts its own dose', () => {
+    const data = raw();
+    const g = data.ingredients.find((i: any) => i.id === 'panax_ginseng');
+    delete g.extractRatioOverride;
+    delete g.formChoiceRequired;
+    ginseng(data).mgPerServing = 0.6; // 6 mg: would fail at ratio 7, passes as plain root
+    expect(() => parseDataset(data)).not.toThrow();
+    ginseng(data).mgPerServing = 0.09;
+    expect(() => parseDataset(data)).toThrow(/less than 1 mg in a batch of 10 servings/);
+  });
+});
