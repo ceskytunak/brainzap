@@ -361,3 +361,16 @@ These are Knowde TDS pages, which returned HTTP 403:
      1. caffeine (largest change from the draft, and the safety-relevant ingredient);
      2. bacopa (no herb-powder data at all);
      3. matcha and guarana.
+
+## Owner decision (2026-12-06)
+
+- The calculator stays at **at most 3 capsules per serving**.
+- Use **mid-range** published values, because hand-filled capsules get tamped. The owner's own measurement protocol is tapped too.
+  - caffeine_anhydrous 0.29
+  - panax_ginseng 0.45
+  - beetroot 0.50
+  - matcha 0.30
+  - guarana 0.50
+  - bacopa 0.45
+- These values affect capsule fit only, never the dose.
+- With these values the default blend (ginseng 600 mg) fits in 2–3 size 00 capsules at every weight and mode.
