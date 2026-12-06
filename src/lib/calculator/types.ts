@@ -1,0 +1,56 @@
+import type { ScreeningFlag } from '../../data/schema';
+
+export type Mode = 'light' | 'balanced' | 'max';
+export type Tolerance = 'low' | 'normal';
+export type CapsuleSizeId = '0' | '00';
+
+export interface CalculatorInput {
+  weightKg: number;
+  mode: Mode;
+  tolerance: Tolerance;
+  /** Flags the user ticked in the safety screen. Any flag blocks the calculation. */
+  screening: ScreeningFlag[];
+  baseId: string;
+  moduleIds: string[];
+  capsuleSize: CapsuleSizeId;
+  batchServings: number;
+}
+
+export type InputField = keyof CalculatorInput;
+
+export interface InputError {
+  field: InputField;
+  code: 'out_of_range' | 'not_integer' | 'unknown_id' | 'duplicate';
+}
+
+export interface IngredientAmount {
+  ingredientId: string;
+  mg: number;
+}
+
+export interface BatchLine {
+  ingredientId: string;
+  grams: number;
+}
+
+export type Warning = 'max_mode' | 'geometric_dilution' | 'daily_limit_low';
+
+export interface CalculatorResult {
+  caffeineTargetMg: number;
+  /** Real caffeine per serving: depends on where in its range each source falls. */
+  caffeinePerServingMg: { min: number; max: number };
+  capsulesPerServing: number;
+  perServing: IngredientAmount[];
+  perCapsule: IngredientAmount[];
+  batch: BatchLine[];
+  batchCapsules: number;
+  maxServingsPerDay: number;
+  warnings: Warning[];
+}
+
+export type CalculatorOutcome =
+  | { kind: 'blocked'; flags: ScreeningFlag[] }
+  | { kind: 'invalid'; errors: InputError[] }
+  | { kind: 'unfeasible'; reason: 'too_many_capsules'; capsulesNeeded: number }
+  | { kind: 'unfeasible'; reason: 'daily_limit_below_one' }
+  | { kind: 'ok'; result: CalculatorResult };
