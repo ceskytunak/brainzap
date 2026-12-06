@@ -20,7 +20,9 @@ export function validateInput(input: CalculatorInput, data: Dataset): InputError
   if (!data.bases.some((b) => b.id === input.baseId)) errors.push({ field: 'baseId', code: 'unknown_id' });
   if (!data.capsules.some((c) => c.id === input.capsuleSize)) errors.push({ field: 'capsuleSize', code: 'unknown_id' });
 
-  if (input.moduleIds.some((id) => !data.modules.some((m) => m.id === id))) {
+  if (!Array.isArray(input.moduleIds)) {
+    errors.push({ field: 'moduleIds', code: 'unknown_id' });
+  } else if (input.moduleIds.some((id) => !data.modules.some((m) => m.id === id))) {
     errors.push({ field: 'moduleIds', code: 'unknown_id' });
   } else if (new Set(input.moduleIds).size !== input.moduleIds.length) {
     errors.push({ field: 'moduleIds', code: 'duplicate' });

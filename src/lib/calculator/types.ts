@@ -37,7 +37,10 @@ export type Warning = 'max_mode' | 'geometric_dilution' | 'daily_limit_low';
 
 export interface CalculatorResult {
   caffeineTargetMg: number;
-  /** Real caffeine per serving: depends on where in its range each source falls. */
+  /**
+   * Real caffeine per serving: depends on where in its range each source falls.
+   * After clamping, `max` equals `caffeineTargetMg` and `min <= max`.
+   */
   caffeinePerServingMg: { min: number; max: number };
   capsulesPerServing: number;
   perServing: IngredientAmount[];

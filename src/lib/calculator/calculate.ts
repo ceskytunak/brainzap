@@ -25,11 +25,21 @@ function caffeineRange(ingredient: Ingredient): { min: number; max: number } {
   return ingredient.caffeineMgPerG;
 }
 
+/** Largest whole n with n * perUnit <= limit. Can only err low, never high. */
+function maxWholeUnits(limit: number, perUnit: number): number {
+  let n = Math.floor(limit / perUnit);
+  while (n > 0 && n * perUnit > limit) n -= 1;
+  while ((n + 1) * perUnit <= limit) n += 1;
+  return n;
+}
+
 const floorTo2 = (value: number) => Math.floor(value * 100) / 100;
 const roundTo2 = (value: number) => Math.round(value * 100) / 100;
 
 export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutcome {
   // 1. Safety screen comes first, before anything else is even validated.
+  //    A malformed screening value fails closed.
+  if (!Array.isArray(input.screening)) return { kind: 'blocked', flags: [] };
   if (input.screening.length > 0) return { kind: 'blocked', flags: [...input.screening] };
 
   // 2. Never compute on invalid input.
@@ -52,15 +62,20 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
 
   // 4. Split caffeine across sources using the UPPER bound of each source's
   //    content: real caffeine can then only fall below the target, never above.
+  //    Shares are normalised: the schema tolerates a sum of 1 ± 1e-9.
+  const shareSum = base.caffeineShare.reduce((sum, entry) => sum + entry.share, 0);
   let caffeineMin = 0;
-  let caffeineMax = 0;
+  let computedMax = 0;
   for (const { ingredient: id, share } of base.caffeineShare) {
     const range = caffeineRange(ingredient(id));
-    const grams = (caffeineTargetMg * share) / range.max;
+    const grams = (caffeineTargetMg * (share / shareSum)) / range.max;
     add(id, grams * 1000);
     caffeineMin += grams * range.min;
-    caffeineMax += grams * range.max;
+    computedMax += grams * range.max;
   }
+  // By construction the maximum equals the target; clamp away floating-point overshoot.
+  const caffeineMax = Math.min(computedMax, caffeineTargetMg);
+  caffeineMin = Math.min(caffeineMin, caffeineMax);
 
   // 5. Modules at fixed doses.
   for (const module of modules) {
@@ -79,14 +94,14 @@ export function calculate(input: CalculatorInput, data: Dataset): CalculatorOutc
 
   const filler = ingredient(base.filler);
   const fillerVolumeMl = capsulesPerServing * capacityMl - activeVolumeMl;
-  if (fillerVolumeMl > EPSILON) add(filler.id, fillerVolumeMl * filler.bulkDensityGPerMl * 1000);
+  add(filler.id, Math.max(0, fillerVolumeMl) * filler.bulkDensityGPerMl * 1000);
 
   // 7. Daily limit: caffeine cap, every module UL, and the practical ceiling.
-  let maxServingsPerDay = Math.min(MAX_SERVINGS_PER_DAY, Math.floor(DAILY_CAP_MG / caffeineMax + EPSILON));
+  let maxServingsPerDay = Math.min(MAX_SERVINGS_PER_DAY, maxWholeUnits(DAILY_CAP_MG, caffeineMax));
   for (const module of modules) {
     for (const entry of module.ingredients) {
       if (entry.ulMgPerDay !== undefined) {
-        maxServingsPerDay = Math.min(maxServingsPerDay, Math.floor(entry.ulMgPerDay / entry.mgPerServing + EPSILON));
+        maxServingsPerDay = Math.min(maxServingsPerDay, maxWholeUnits(entry.ulMgPerDay, entry.mgPerServing));
       }
     }
   }

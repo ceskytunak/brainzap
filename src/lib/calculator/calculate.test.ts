@@ -46,8 +46,11 @@ describe('calculate: worked example (80 kg, balanced, normal tolerance, 00, no m
     expect(r.batchCapsules).toBe(200);
     expect(r.batch.find((b) => b.ingredientId === 'caffeine_anhydrous')?.grams).toBe(12.41);
     expect(r.batch.find((b) => b.ingredientId === 'matcha')?.grams).toBe(20);
+    // guarana 11.667 g is floored (nearest rounding would give 11.67); the filler rounds to nearest.
+    expect(r.batch.find((b) => b.ingredientId === 'guarana')?.grams).toBe(11.66);
+    expect(r.batch.find((b) => b.ingredientId === 'beetroot')?.grams).toBe(32.72);
   });
-  test('daily limit is the practical ceiling of 3 (400 / 140 = 2.86 → 2)', () => {
+  test('daily limit follows the 400 mg cap (400 / 140 = 2.86 → 2)', () => {
     expect(r.maxServingsPerDay).toBe(2);
   });
   test('only the dilution warning', () => expect(r.warnings).toEqual(['geometric_dilution']));
@@ -112,5 +115,91 @@ describe('calculate: safety screen and validation', () => {
   test('invalid input is reported, not computed', () => {
     const outcome = calculate({ ...baseInput, weightKg: 39.9 }, fixtureDataset);
     expect(outcome).toEqual({ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }] });
+  });
+});
+
+describe('calculate: exact caps', () => {
+  test('76.1904762 kg balanced allows 2 servings a day, not 3 (3 × 133.33333335 > 400)', () => {
+    expect(ok({ weightKg: 76.1904762 }).maxServingsPerDay).toBe(2);
+  });
+
+  test('caps hold exactly over 20 000 pseudo-random inputs', () => {
+    let seed = 123456789;
+    const next = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    };
+    const modes = ['light', 'balanced', 'max'] as const;
+    const tolerances = ['low', 'normal'] as const;
+    for (let i = 0; i < 20000; i++) {
+      const weightKg = 40 + next() * 110;
+      const mode = modes[Math.floor(next() * 3)]!;
+      const tolerance = tolerances[Math.floor(next() * 2)]!;
+      const r = ok({ weightKg, mode, tolerance });
+      const { min, max } = r.caffeinePerServingMg;
+      if (max > 3 * weightKg || max > 200 || r.maxServingsPerDay * max > 400 || min > max) {
+        throw new Error(`cap violated at ${weightKg} ${mode} ${tolerance}: ${min}..${max}, ${r.maxServingsPerDay}/day`);
+      }
+    }
+  });
+
+  test('51.489002804 kg max mode stays at or below 3 mg/kg', () => {
+    const r = ok({ weightKg: 51.489002804, mode: 'max' });
+    expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(3 * 51.489002804);
+  });
+
+  test('shares summing to 1 + 9e-10 cannot push caffeine above the cap', () => {
+    const data = structuredClone(fixtureDataset);
+    data.bases[0]!.caffeineShare[0]!.share = 0.9 + 9e-10;
+    const outcome = calculate({ ...baseInput, weightKg: 120, mode: 'max' }, data);
+    if (outcome.kind !== 'ok') throw new Error('expected ok');
+    expect(outcome.result.caffeinePerServingMg.max).toBeLessThanOrEqual(200);
+    expect(outcome.result.caffeinePerServingMg.min).toBeLessThanOrEqual(outcome.result.caffeinePerServingMg.max);
+  });
+});
+
+describe('calculate: pinned rules', () => {
+  test('geometric_dilution depends on the >= 500 mg/g threshold', () => {
+    const data = structuredClone(fixtureDataset);
+    data.bases.push({
+      ...structuredClone(data.bases[0]!),
+      id: 'herbal',
+      caffeineShare: [
+        { ingredient: 'matcha', share: 0.5 },
+        { ingredient: 'guarana', share: 0.5 },
+      ],
+    });
+    // Low dose so the weak herbal sources still fit in the capsules.
+    const light = { ...baseInput, weightKg: 40, mode: 'light', tolerance: 'low', baseId: 'herbal' } as const;
+    const herbal = calculate(light, data);
+    expect(herbal.kind).toBe('ok');
+    expect(herbal.kind === 'ok' && herbal.result.warnings).not.toContain('geometric_dilution');
+
+    data.ingredients.find((i) => i.id === 'matcha')!.caffeineMgPerG = { min: 400, max: 500 };
+    const strong = calculate(light, data);
+    expect(strong.kind).toBe('ok');
+    expect(strong.kind === 'ok' && strong.result.warnings).toContain('geometric_dilution');
+  });
+
+  test('practical ceiling: 40 kg light low tolerance (28 mg) allows 3 servings', () => {
+    const r = ok({ weightKg: 40, mode: 'light', tolerance: 'low' });
+    expect(r.caffeineTargetMg).toBeCloseTo(28, 9);
+    expect(r.maxServingsPerDay).toBe(3);
+  });
+
+  test('the filler row is always present', () => {
+    const r = ok({ weightKg: 40, mode: 'light', tolerance: 'low' });
+    expect(r.perServing.some((a) => a.ingredientId === 'beetroot')).toBe(true);
+    expect(r.batch.some((b) => b.ingredientId === 'beetroot')).toBe(true);
+  });
+
+  test('a non-array screening fails closed', () => {
+    const input = { ...baseInput, screening: 'under_18' } as unknown as CalculatorInput;
+    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'blocked', flags: [] });
+  });
+
+  test('a non-array moduleIds is an input error, not a crash', () => {
+    const input = { ...baseInput, moduleIds: 'ginseng' } as unknown as CalculatorInput;
+    expect(calculate(input, fixtureDataset)).toEqual({ kind: 'invalid', errors: [{ field: 'moduleIds', code: 'unknown_id' }] });
   });
 });

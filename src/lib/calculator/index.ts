@@ -1,4 +1,12 @@
 export { calculate } from './calculate';
 export { validateInput } from './validate';
-export * from './constants';
+export {
+  SINGLE_DOSE_CAP_MG,
+  DAILY_CAP_MG,
+  MAX_MG_PER_KG,
+  MG_PER_KG,
+  TOLERANCE_FACTOR,
+  WEIGHT_KG,
+  BATCH_SERVINGS,
+} from './constants';
 export type * from './types';
