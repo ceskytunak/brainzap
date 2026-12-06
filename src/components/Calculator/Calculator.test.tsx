@@ -289,3 +289,11 @@ describe('fill weight per capsule', () => {
     expect(screen.getByText(expected)).toBeTruthy();
   });
 });
+
+test('the ulcer / hyperthyroidism question blocks the result', async () => {
+  await acknowledge();
+  await userEvent.click(screen.getByRole('checkbox', { name: /vředovou chorobu žaludku nebo dvanáctníku/ }));
+  await fillWeightAndSubmit('80');
+  expect(screen.getByRole('heading', { name: 'Směs vám nemůžeme spočítat' })).toBeTruthy();
+  expect(screen.queryByText('Vaše směs')).toBeNull();
+});

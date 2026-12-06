@@ -32,6 +32,8 @@ const cs = {
   'calc.screening.under_18': 'Je mi méně než 18 let',
   'calc.screening.heart_or_blood_pressure': 'Mám onemocnění srdce nebo vysoký krevní tlak',
   'calc.screening.medication': 'Užívám léky (např. antidepresiva, léky na ředění krve)',
+  'calc.screening.ulcer_or_hyperthyroidism':
+    'Mám vředovou chorobu žaludku nebo dvanáctníku, nebo zvýšenou činnost štítné žlázy',
   'calc.weight': 'Hmotnost (kg)',
   'calc.mode.legend': 'Síla směsi',
   'calc.mode.light':
