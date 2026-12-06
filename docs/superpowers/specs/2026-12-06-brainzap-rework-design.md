@@ -476,3 +476,62 @@ domácí směs. Uživatel ho může vytisknout.
   výsledku.
 - Komponentový test živé aktualizace a e2e test tisku.
 - Test, že produkční brána odmítne varování ve stavu draft.
+
+## 14. Model v3: pevná receptura na kapsli (2026-12-06)
+
+Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje výpočet cíle v mg/kg z §5 a §12.1. Validace, údaje z obalu (§12.2, §12.6), volba formy (§12.5) a štítek (§13) zůstávají.
+
+### 14.1 Dávka a kapsle
+- Jedna dávka je **jedna kapsle 00**, užívaná **nejvýše 3× denně**.
+- Kapsle 00 pojme **600 mg** prášku (`capsule.fillMg`, praxe vlastníka). Kapsle 0 se nenabízí.
+- Sypná hustota se pro výpočet nepoužívá. Rešerše hustot zůstává jako podklad.
+
+### 14.2 Receptura
+- Základ (`base.recipe`) obsahuje **referenční množství účinných látek** na jednu dávku. Množství se vztahuje k výchozí formě každé suroviny. Hodnoty jsou převzaté od vlastníka; B6 je snížen na 4 mg a B3 je nikotinamid.
+
+  | Složka | mg |
+  |---|---|
+  | matcha | 220 |
+  | ženšen (sušený kořen) | 150 |
+  | guarana | 130 |
+  | kofein bezvodý | 100 |
+  | nikotinamid | 30 |
+  | B6 | 4 |
+  | B12 | 0,009 |
+
+- **Plná kapsle (režim max).** Všechny složky se vynásobí koeficientem `s = 600 / součet výchozích hmotností` (= 600 / 634,009 = 0,94636). Výchozí formy pak přesně zaplní kapsli.
+- **Režimy** určují podíl účinné směsi v kapsli. Zbytek kapsle doplní řepa.
+
+  | Režim | Podíl účinné směsi | Řepa |
+  |---|---|---|
+  | max | 1,0 | 0 |
+  | balanced | 0,8 | 20 % |
+  | light | 0,5 | 50 % |
+
+- **Údaje z obalu nemění dávku účinné látky, jen hmotnost prášku.**
+  - U kofeinových zdrojů zůstává stejné množství kofeinu (při horní mezi obsahu). Hmotnost prášku je `dávka kofeinu / efektivní obsah`.
+  - U ženšenu se n:1 extraktem zůstává stejný ekvivalent kořene a hmotnost je kořen / n.
+  - Uvolněné místo doplní řepa. Údaj z obalu tak nikdy nezvýší dávku (§12.6).
+
+### 14.3 Hmotnost a snášenlivost: bezpečnostní kontrola
+- Kofein v dávce (horní mez) musí být ≤ 200 mg a ≤ 3 mg/kg × faktor snášenlivosti (běžná 1,0, nízká 0,7).
+- Zvolený režim, který limit překročí, se nespočítá. Výsledek nabídne nejsilnější režim, který vyhoví. Pokud nevyhoví žádný, výsledek je zablokovaný.
+- Pod 60 kg kalkulačka doporučí light. Jde jen o upozornění, výpočet nezablokuje.
+- Počet dávek denně je `min(3, ⌊400 / kofein na dávku⌋, ⌊UL / dávka⌋ pro každou složku s limitem)`.
+  - Ženšen: UL 2000 mg kořene.
+  - B6: 12 mg (EFSA 2023).
+  - Nikotinamid: 900 mg (SCF/EFSA).
+  - B12 nemá UL.
+
+### 14.4 Ručně spočítané hodnoty (výchozí formy, zdrojované rozsahy obsahu kofeinu: bezvodý 985–1015, matcha 13,27–51,8, guarana 11–60 mg/g)
+
+| Režim | matcha | ženšen | guarana | kofein bezv. | nikotinamid | B6 | řepa | kofein min–max | min. kg (běžná / nízká) | dávek/den |
+|---|---|---|---|---|---|---|---|---|---|---|
+| max | 208,199 | 141,954 | 123,027 | 94,636 | 28,391 | 3,785 | 0 | 97,33–114,22 | 38,1 / 54,4 | 3 |
+| balanced | 166,559 | 113,563 | 98,421 | 75,709 | 22,713 | 3,028 | 120 | 77,87–91,38 | 30,5 / 43,5 | 3 |
+| light | 104,099 | 70,977 | 61,513 | 47,318 | 14,195 | 1,893 | 300 | 48,67–57,11 | 19,0 / 27,2 | 3 |
+
+B12: max 0,0085 mg, balanced 0,0068 mg, light 0,0043 mg.
+
+### 14.5 Moduly
+- Volitelné moduly (bacopa) se ve v3 nenabízejí. Do plné kapsle 00 se nevejdou. Návrat modulů je samostatné rozhodnutí.
