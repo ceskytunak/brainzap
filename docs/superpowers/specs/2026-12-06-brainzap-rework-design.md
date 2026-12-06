@@ -499,7 +499,7 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
   | B6 | 4 |
   | B12 | 0,009 |
 
-- **Plná kapsle (režim max).** Všechny složky se vynásobí koeficientem `s = 600 / součet výchozích hmotností` (= 600 / 634,009 = 0,94636). Výchozí formy pak přesně zaplní kapsli.
+- **Plná kapsle (režim max).** Všechny složky se vynásobí koeficientem `s = 600 / součet výchozích hmotností` (= 600 / 634 = 0,946372). Výchozí formy pak přesně zaplní kapsli.
 - **Režimy** určují podíl účinné směsi v kapsli. Zbytek kapsle doplní řepa.
 
   | Režim | Podíl účinné směsi | Řepa |
@@ -527,11 +527,11 @@ Rozhodnutí vlastníka (docs/research/owner-recipe.md). Tato sekce nahrazuje vý
 
 | Režim | matcha | ženšen | guarana | kofein bezv. | nikotinamid | B6 | řepa | kofein min–max | min. kg (běžná / nízká) | dávek/den |
 |---|---|---|---|---|---|---|---|---|---|---|
-| max | 208,199 | 141,954 | 123,027 | 94,636 | 28,391 | 3,785 | 0 | 97,33–114,22 | 38,1 / 54,4 | 3 |
-| balanced | 166,559 | 113,563 | 98,421 | 75,709 | 22,713 | 3,028 | 120 | 77,87–91,38 | 30,5 / 43,5 | 3 |
-| light | 104,099 | 70,977 | 61,513 | 47,318 | 14,195 | 1,893 | 300 | 48,67–57,11 | 19,0 / 27,2 | 3 |
+| max | 208,202 | 141,956 | 123,028 | 94,637 | 28,391 | 3,785 | 0 | 97,33–114,22 | 38,1 / 54,4 | 3 |
+| balanced | 166,562 | 113,565 | 98,423 | 75,710 | 22,713 | 3,028 | 120 | 77,87–91,38 | 30,5 / 43,5 | 3 |
+| light | 104,101 | 70,978 | 61,514 | 47,319 | 14,196 | 1,893 | 300 | 48,67–57,11 | 19,0 / 27,2 | 3 |
 
-B12: max 0,0085 mg, balanced 0,0068 mg, light 0,0043 mg.
+B12 vyřazen (vlastník, 2026-12-06): 9 µg na kapsli nelze doma navážit. B6 je čistý pyridoxin; 3 × 3,785 mg = 11,36 mg/den ≤ UL 12 mg.
 
 ### 14.5 Moduly
 - Volitelné moduly (bacopa) se ve v3 nenabízejí. Do plné kapsle 00 se nevejdou. Návrat modulů je samostatné rozhodnutí.
