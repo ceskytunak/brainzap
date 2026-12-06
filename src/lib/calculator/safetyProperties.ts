@@ -37,7 +37,16 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
       let override: fc.Arbitrary<IngredientOverride> | undefined;
       if (i.caffeineOverridePercent) {
         const r = i.caffeineOverridePercent;
-        override = fc.double({ min: r.min, max: r.max, noNaN: true }).map((p) => ({ ingredientId: id, caffeinePercent: p }));
+        const any = fc.double({ min: r.min, max: r.max, noNaN: true });
+        // A label caffeine % below the sourced range needs more powder and mostly overflows the capsule.
+        // Nine in ten values are within or above the sourced range, so the properties see mostly results;
+        // the tenth draws from the whole allowed range and keeps overflow covered.
+        const atOrAboveSourced = Math.max(r.min, (i.caffeineMgPerG?.min ?? 0) / 10);
+        const percent =
+          atOrAboveSourced <= r.max
+            ? fc.oneof({ weight: 9, arbitrary: fc.double({ min: atOrAboveSourced, max: r.max, noNaN: true }) }, { weight: 1, arbitrary: any })
+            : any;
+        override = percent.map((p) => ({ ingredientId: id, caffeinePercent: p }));
       } else if (i.extractRatioOverride) {
         const r = i.extractRatioOverride;
         override = fc.double({ min: r.min, max: r.max, noNaN: true }).map((n) => ({ ingredientId: id, extractRatio: n }));
@@ -72,15 +81,80 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         .map(({ choices, ...rest }): CalculatorInput => ({ ...rest, ...choices })),
     );
 
+  /*
+   * Spec 14.2 and 12.6 written out from the input and the data, never from the result, so the
+   * properties below check the calculator against the spec rather than against itself.
+   */
+  const ingredientOf = (id: string) => data.ingredients.find((i) => i.id === id)!;
+  const baseOf = (input: CalculatorInput) => data.bases.find((b) => b.id === input.baseId)!;
+  const capsuleOf = (input: CalculatorInput) => data.capsules.find((c) => c.id === input.capsuleSize)!;
+  const labelOf = (input: CalculatorInput, id: string) => (input.overrides ?? []).find((o) => o.ingredientId === id);
+  const formChoiceIn = (input: CalculatorInput) =>
+    baseOf(input)
+      .recipe.map((e) => e.ingredient)
+      .filter((id) => ingredientOf(id).formChoiceRequired === true);
+  /** The same input in the default forms: no label value, the plain powder confirmed where a choice is required. */
+  const withDefaultForms = (input: CalculatorInput): CalculatorInput => ({ ...input, overrides: [], confirmedDefaults: formChoiceIn(input) });
+
+  /** Spec 14.2: an entry's dose in its default form (caffeine sources: powder at the sourced maximum). */
+  const doseOf = (input: CalculatorInput, entry: { mg: number }, mode: Mode = input.mode) => {
+    const total = baseOf(input).recipe.reduce((sum, e) => sum + e.mg, 0);
+    return ((entry.mg * capsuleOf(input).fillMg) / total) * SPEC_ACTIVE_FRACTION[mode];
+  };
+  /** Spec 12.6: the sourced maximum, unless a label value lies outside the sourced range; that is taken as exact. */
+  const effectiveMaxMgPerG = (input: CalculatorInput, id: string) => {
+    const sourced = ingredientOf(id).caffeineMgPerG!;
+    const percent = labelOf(input, id)?.caffeinePercent;
+    if (percent === undefined) return sourced.max;
+    const mgPerG = percent * 10;
+    return mgPerG >= sourced.min && mgPerG <= sourced.max ? sourced.max : mgPerG;
+  };
+  const extractRatioOf = (input: CalculatorInput, id: string) => labelOf(input, id)?.extractRatio ?? 1;
+  /** Spec 14.2: the powder mass of an entry. A label value changes this mass, never the dose. */
+  const expectedMassOf = (input: CalculatorInput, entry: { ingredient: string; mg: number }) => {
+    const item = ingredientOf(entry.ingredient);
+    const dose = doseOf(input, entry);
+    if (item.role === 'caffeine_source') return (dose * item.caffeineMgPerG!.max) / effectiveMaxMgPerG(input, entry.ingredient);
+    return dose / extractRatioOf(input, entry.ingredient);
+  };
+  /** Spec 14.3: caffeine at the upper bound in `mode`. Label values never change it, so it follows from the data alone. */
+  const specCaffeineMax = (input: CalculatorInput, mode: Mode) =>
+    baseOf(input).recipe.reduce((sum, e) => {
+      const item = ingredientOf(e.ingredient);
+      return item.role === 'caffeine_source' ? sum + (doseOf(input, e, mode) * item.caffeineMgPerG!.max) / 1000 : sum;
+    }, 0);
+  const singleDoseLimit = (input: CalculatorInput) =>
+    Math.min(SPEC_SINGLE_DOSE_MG, SPEC_MAX_MG_PER_KG * SPEC_TOLERANCE_FACTOR[input.tolerance] * input.weightKg);
+  /** A caffeine % label value below the sourced range: the only thing that needs more powder (spec 12.6). */
+  const hasLabelBelowSourced = (input: CalculatorInput) =>
+    (input.overrides ?? []).some((o) => {
+      const sourced = ingredientOf(o.ingredientId).caffeineMgPerG;
+      return o.caffeinePercent !== undefined && sourced !== undefined && o.caffeinePercent * 10 < sourced.min;
+    });
+  /** Whether the data allows a label caffeine % below the sourced range for a caffeine source in some base. */
+  const belowSourcedPossible = data.bases.some((b) =>
+    b.recipe.some((e) => {
+      const i = ingredientOf(e.ingredient);
+      return i.caffeineOverridePercent !== undefined && i.caffeineMgPerG !== undefined && i.caffeineOverridePercent.min * 10 < i.caffeineMgPerG.min;
+    }),
+  );
+  /**
+   * An active's dose in one serving of a result: caffeine at the effective upper content for a
+   * caffeine source, dried-material equivalents for an extract, the mass for everything else.
+   */
+  const activeDoseIn = (input: CalculatorInput, r: CalculatorResult, id: string) => {
+    const mass = r.perServing.find((a) => a.ingredientId === id)!.mg;
+    if (ingredientOf(id).role === 'caffeine_source') return (mass * effectiveMaxMgPerG(input, id)) / 1000;
+    return mass * extractRatioOf(input, id);
+  };
+
   const forEveryResult = (check: (input: CalculatorInput, result: CalculatorResult) => void) =>
     fc.assert(
       fc.property(validInput, (input) => {
         const outcome = calculate(input, data);
         expect(['ok', 'unfeasible', 'mode_too_strong']).toContain(outcome.kind);
         // Only a caffeine % below the sourced range needs more powder than the capsule holds.
-        if (outcome.kind === 'unfeasible' && outcome.reason === 'capsule_overflow') {
-          expect((input.overrides ?? []).some((o) => o.caffeinePercent !== undefined)).toBe(true);
-        }
+        if (outcome.kind === 'unfeasible' && outcome.reason === 'capsule_overflow') expect(hasLabelBelowSourced(input)).toBe(true);
         if (outcome.kind === 'ok') check(input, outcome.result);
       }),
       { numRuns },
@@ -90,13 +164,6 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
   const deliveredFor = (input: CalculatorInput, patch: Partial<CalculatorInput>) => {
     const outcome = calculate({ ...input, ...patch }, data);
     return outcome.kind === 'ok' ? outcome.result.caffeinePerServingMg.max : null;
-  };
-  /** Spec 14.2: an entry's dose in its default form, written out from the data, not from the result. */
-  const doseOf = (input: CalculatorInput, entry: { mg: number }) => {
-    const base = data.bases.find((b) => b.id === input.baseId)!;
-    const capsule = data.capsules.find((c) => c.id === input.capsuleSize)!;
-    const total = base.recipe.reduce((sum, e) => sum + e.mg, 0);
-    return ((entry.mg * capsule.fillMg) / total) * SPEC_ACTIVE_FRACTION[input.mode];
   };
 
   describe(`safety properties: ${label}`, () => {
@@ -183,10 +250,62 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         expect(Math.abs(total - capsule.fillMg)).toBeLessThanOrEqual(capsule.fillMg * 1e-9);
         for (const a of r.perServing) expect(a.mg).toBeGreaterThanOrEqual(0);
         for (const b of r.batch) expect(b.grams).toBeGreaterThanOrEqual(0);
+        // Every recipe entry has its spec 14.2 mass; the filler is the rest of the capsule.
+        const base = baseOf(input);
+        expect(r.perServing.map((a) => a.ingredientId)).toEqual([...base.recipe.map((e) => e.ingredient), base.filler]);
+        for (const e of base.recipe) {
+          const mg = r.perServing.find((a) => a.ingredientId === e.ingredient)!.mg;
+          expect(Math.abs(mg - expectedMassOf(input, e)), e.ingredient).toBeLessThanOrEqual(expectedMassOf(input, e) * 1e-9);
+        }
       }));
 
-    // WEAKENED for v3 (Task 3 to decide): a recipe entry under 1 mg per batch, such as vitamin B12
-    // (0.0085 mg per serving), floors to 0 g. Only actives of at least 1 mg in the batch are checked.
+    test('capsule overflow happens exactly when the spec 14.2 masses exceed fillMg, and only with a caffeine % below the sourced range', () => {
+      let overflows = 0;
+      fc.assert(
+        fc.property(validInput, (input) => {
+          const outcome = calculate(input, data);
+          if (outcome.kind === 'mode_too_strong') return; // the caps are checked first (spec 14.3)
+          const capsule = capsuleOf(input);
+          const activeMg = baseOf(input).recipe.reduce((sum, e) => sum + expectedMassOf(input, e), 0);
+          const overflow = outcome.kind === 'unfeasible' && outcome.reason === 'capsule_overflow';
+          if (overflow) overflows += 1;
+          expect(overflow).toBe(activeMg > capsule.fillMg * (1 + 1e-9));
+          if (overflow) expect(hasLabelBelowSourced(input)).toBe(true);
+        }),
+        { numRuns },
+      );
+      if (belowSourcedPossible) expect(overflows).toBeGreaterThan(0);
+    });
+
+    test('the default forms never overflow the capsule, in any mode, weight or tolerance', () =>
+      fc.assert(
+        fc.property(validInput, (input) => {
+          const outcome = calculate(withDefaultForms(input), data);
+          expect(['ok', 'mode_too_strong', 'unfeasible']).toContain(outcome.kind);
+          if (outcome.kind === 'unfeasible') expect(outcome.reason).not.toBe('capsule_overflow');
+          if (outcome.kind === 'ok') expect(outcome.result.labelValues).toEqual([]);
+        }),
+        { numRuns },
+      ));
+
+    test('no active rounds up in a batch, and none loses more than two rounding steps (review M5, F1)', () =>
+      forEveryResult((input, r) => {
+        // Every recipe entry, with a UL or without, must have its batch line.
+        for (const e of baseOf(input).recipe) {
+          const b = r.batch.find((line) => line.ingredientId === e.ingredient);
+          expect(b, e.ingredient).toBeDefined();
+          if (b === undefined) continue;
+          // The same float expression as the unrounded batch amount: floor must never exceed it.
+          const unrounded = (r.perServing.find((a) => a.ingredientId === e.ingredient)!.mg * input.batchServings) / 1000;
+          expect(b.grams, e.ingredient).toBeLessThanOrEqual(unrounded);
+          const step = unrounded >= 1 ? 0.01 : 0.001;
+          expect(unrounded - b.grams, e.ingredient).toBeLessThan(2 * step);
+        }
+      }));
+
+    // WEAKENED for v3, kept until the owner decides the B12 form: a recipe entry under 1 mg per batch,
+    // such as vitamin B12 (0.0085 mg per serving), floors to 0 g. Only actives of at least 1 mg in the
+    // batch are checked here. The property above covers the safety side: no active ever rounds up.
     test('no active of at least 1 mg in a batch rounds to 0 (review M5)', () =>
       forEveryResult((input, r) => {
         const roleOf = new Map(data.ingredients.map((i) => [i.id, i.role]));
@@ -216,12 +335,82 @@ export function describeSafetyProperties(label: string, data: Dataset, numRuns =
         { numRuns },
       ));
 
-    test('the random inputs are not vacuous: most produce a result', () => {
-      // Guards against properties that pass only because nearly every input is skipped.
+    test('the random inputs are not vacuous: most produce a result, and capsule overflow stays rare', () => {
+      // Guards against properties that pass only because nearly every input is skipped. Measured on
+      // 500 samples: about 80 % ok (≈ 400), 10–18 % mode_too_strong, 3–7 % capsule_overflow.
       const inputs = fc.sample(validInput, 500);
-      const ok = inputs.filter((i) => calculate(i, data).kind === 'ok').length;
-      // WEAKENED for v3 (was 250): random label values below the sourced caffeine range overflow the capsule.
-      expect(ok).toBeGreaterThanOrEqual(200);
+      const kinds = inputs.map((i) => {
+        const o = calculate(i, data);
+        return o.kind === 'unfeasible' ? o.reason : o.kind;
+      });
+      const count = (kind: string) => kinds.filter((k) => k === kind).length;
+      expect(count('ok')).toBeGreaterThanOrEqual(350);
+      expect(count('mode_too_strong')).toBeGreaterThan(0);
+      expect(count('capsule_overflow')).toBeLessThanOrEqual(50);
+      if (belowSourcedPossible) expect(count('capsule_overflow')).toBeGreaterThan(0);
+    });
+
+    test('a label value never raises any active dose: each is at most the dose without label values (spec 14.2)', () => {
+      let compared = 0;
+      fc.assert(
+        fc.property(validInput, (input) => {
+          if ((input.overrides ?? []).length === 0) return;
+          const labelled = calculate(input, data);
+          if (labelled.kind !== 'ok') return;
+          const plain = calculate(withDefaultForms(input), data);
+          // A label value never turns a refused input into a result.
+          expect(plain.kind).toBe('ok');
+          if (plain.kind !== 'ok') return;
+          compared += 1;
+          const r = labelled.result;
+          const p = plain.result;
+          const atMost = (withLabel: number, without: number, what: string) =>
+            expect(withLabel, what).toBeLessThanOrEqual(without * (1 + 1e-12));
+          atMost(r.caffeinePerServingMg.max, p.caffeinePerServingMg.max, 'caffeine max per serving');
+          expect(r.maxServingsPerDay).toBeLessThanOrEqual(p.maxServingsPerDay);
+          for (const e of baseOf(input).recipe) {
+            // Caffeine sources: caffeine at the effective upper content; ginseng: root equivalent; vitamins: mass.
+            atMost(activeDoseIn(input, r, e.ingredient), activeDoseIn(withDefaultForms(input), p, e.ingredient), e.ingredient);
+          }
+          for (const a of r.recipeActives) {
+            atMost(a.rootEquivalentMg, p.recipeActives.find((x) => x.ingredientId === a.ingredientId)!.rootEquivalentMg, a.ingredientId);
+          }
+        }),
+        { numRuns },
+      );
+      expect(compared).toBeGreaterThan(numRuns / 10);
+    });
+
+    test('mode_too_strong exactly when caffeine max > 200 mg or > 3 × tolerance × kg; strongestAllowed is the strongest mode that passes', () => {
+      const seen = { tooStrong: 0, none: 0, within: 0 };
+      fc.assert(
+        // Half the runs at 40–45 kg, where even light can fail at low tolerance in a strong base.
+        fc.property(validInput, fc.option(fc.double({ min: 40, max: 45, noNaN: true })), (generated, lightWeight) => {
+          const input = lightWeight === null ? generated : { ...generated, weightKg: lightWeight };
+          const outcome = calculate(input, data);
+          const limit = singleDoseLimit(input);
+          const exceeds = specCaffeineMax(input, input.mode) > limit;
+          expect(outcome.kind === 'mode_too_strong', `${input.mode} at ${input.weightKg} kg, ${input.tolerance}`).toBe(exceeds);
+          if (outcome.kind !== 'mode_too_strong') {
+            seen.within += 1;
+            return;
+          }
+          seen.tooStrong += 1;
+          const strongest = (['max', 'balanced', 'light'] as const).find((m) => specCaffeineMax(input, m) <= limit) ?? null;
+          expect(outcome.strongestAllowed).toBe(strongest);
+          if (strongest === null) seen.none += 1;
+        }),
+        { numRuns },
+      );
+      expect(seen.tooStrong).toBeGreaterThan(0);
+      expect(seen.within).toBeGreaterThan(0);
+      // Some base makes even light too strong at 40 kg, low tolerance: then null must have been seen.
+      const lightCanFail = data.bases.some((b) =>
+        data.capsules.some(
+          (c) => specCaffeineMax({ baseId: b.id, capsuleSize: c.id } as CalculatorInput, 'light') > SPEC_MAX_MG_PER_KG * SPEC_TOLERANCE_FACTOR.low * 40,
+        ),
+      );
+      if (lightCanFail) expect(seen.none).toBeGreaterThan(0);
     });
 
     /** Vyhláška č. 58/2018 Sb., příloha 1: Panax ginseng, dried root, max. 2000 mg per daily dose. */
