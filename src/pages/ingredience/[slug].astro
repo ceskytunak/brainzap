@@ -1,0 +1,33 @@
+---
+import { getCollection, render } from 'astro:content';
+import SourceList from '../../components/SourceList.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { dataset } from '../../data/load';
+import type { Ingredient } from '../../data/schema';
+import { DEFAULT_LOCALE } from '../../i18n/config';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('ingredients');
+  return entries.map((entry) => {
+    const data = dataset.ingredients.find((i) => i.id === entry.data.dataId);
+    if (data === undefined) throw new Error(`src/content/ingredients/${entry.id}.md: unknown dataId "${entry.data.dataId}"`);
+    return { params: { slug: entry.id }, props: { entry, data } };
+  });
+}
+
+const { entry, data } = Astro.props as {
+  entry: Awaited<ReturnType<typeof getCollection<'ingredients'>>>[number];
+  data: Ingredient;
+};
+const { Content } = await render(entry);
+const locale = DEFAULT_LOCALE;
+const mg = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
+---
+<BaseLayout title={data.name[locale]} description={entry.data.summary}>
+  <h1>{data.name[locale]}</h1>
+  {data.caffeineMgPerG && (
+    <p><strong>Obsah kofeinu:</strong> {mg.format(data.caffeineMgPerG.min)}–{mg.format(data.caffeineMgPerG.max)} mg na gram</p>
+  )}
+  <Content />
+  <SourceList sources={data.sources} />
+</BaseLayout>

@@ -1,0 +1,39 @@
+---
+import { getCollection, render } from 'astro:content';
+import SourceList from '../../components/SourceList.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { dataset } from '../../data/load';
+import { DEFAULT_LOCALE } from '../../i18n/config';
+import { t } from '../../i18n/ui';
+
+const locale = DEFAULT_LOCALE;
+const mg = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 });
+const nameOf = (id: string) => dataset.ingredients.find((i) => i.id === id)?.name[locale] ?? id;
+const modules = await Promise.all(
+  (await getCollection('modules')).map(async (entry) => {
+    const data = dataset.modules.find((m) => m.id === entry.data.dataId);
+    if (data === undefined) throw new Error(`src/content/modules/${entry.id}.md: unknown dataId "${entry.data.dataId}"`);
+    return { entry, data, Content: (await render(entry)).Content };
+  }),
+);
+---
+<BaseLayout title={t(locale, 'nav.modules')} description="Volitelné doplňky k základní směsi a jejich pevné dávky.">
+  <h1>{t(locale, 'nav.modules')}</h1>
+  {modules.length === 0 && <p>Moduly zatím připravujeme.</p>}
+  {modules.map(({ data, Content }) => (
+    <section id={data.id}>
+      <h2>{data.name[locale]}</h2>
+      <table>
+        <thead><tr><th>Ingredience</th><th>mg na dávku</th></tr></thead>
+        <tbody>
+          {data.ingredients.map((i) => <tr><td>{nameOf(i.ingredient)}</td><td>{mg.format(i.mgPerServing)}</td></tr>)}
+        </tbody>
+      </table>
+      <Content />
+      {data.contraindications.length > 0 && (
+        <p><strong>Nevhodné:</strong> {data.contraindications.map((f) => t(locale, `calc.screening.${f}`)).join('; ')}</p>
+      )}
+      <SourceList sources={data.sources} />
+    </section>
+  ))}
+</BaseLayout>

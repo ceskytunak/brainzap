@@ -1,0 +1,23 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { dataset } from '../../data/load';
+import { DEFAULT_LOCALE } from '../../i18n/config';
+import { t } from '../../i18n/ui';
+
+const locale = DEFAULT_LOCALE;
+const entries = (await getCollection('ingredients')).map((entry) => {
+  const data = dataset.ingredients.find((i) => i.id === entry.data.dataId);
+  if (data === undefined) throw new Error(`src/content/ingredients/${entry.id}.md: unknown dataId "${entry.data.dataId}"`);
+  return { entry, data };
+});
+entries.sort((a, b) => a.data.name[locale].localeCompare(b.data.name[locale], 'cs'));
+---
+<BaseLayout title={t(locale, 'nav.ingredients')} description="Ingredience, ze kterých se BrainZap! míchá, s ověřenými zdroji.">
+  <h1>{t(locale, 'nav.ingredients')}</h1>
+  <ul>
+    {entries.map(({ entry, data }) => (
+      <li><a href={`/ingredience/${entry.id}`}>{data.name[locale]}</a>: {entry.data.summary}</li>
+    ))}
+  </ul>
+</BaseLayout>

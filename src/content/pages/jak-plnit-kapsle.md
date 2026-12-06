@@ -1,0 +1,30 @@
+---
+title: Jak plnit kapsle
+description: Postup od vážení po plnění kapslí, včetně postupného ředění čistého kofeinu.
+---
+
+## Co budete potřebovat
+
+- **váhy s přesností na 0,01 g**. Kuchyňské váhy s krokem 1 g nestačí.
+- prázdné želatinové nebo rostlinné kapsle velikosti 0 nebo 00,
+- ruční plničku kapslí pro zvolenou velikost,
+- misku, lžičku, rukavice a respirátor (jemný prášek se snadno vdechne),
+- uzavíratelnou tmavou nádobu a štítek.
+
+## Postup
+
+1. **Spočítejte směs** v [míchačce](/michacka) a vytiskněte si navážku pro celou šarži.
+2. **Navažte všechny suroviny** zvlášť a odškrtávejte si je.
+3. **Postupně řeďte čistý kofein.** Smíchejte kofein se zhruba stejným objemem plnidla a důkladně
+   promíchejte. Přidejte stejný objem další směsi a znovu promíchejte. Opakujte, dokud není
+   přimíchaná celá šarže. Kofein tak bude rovnoměrně rozložený a žádná kapsle nedostane násobnou
+   dávku.
+4. **Plňte kapsle** podle návodu k plničce. Prášek rozprostřete rovnoměrně a lehce upěchujte.
+5. **Zkontrolujte hmotnost.** Zvažte 10 naplněných kapslí a vydělte deseti. Výsledek by se od
+   míchačky neměl lišit o víc než asi 10 %.
+6. **Uložte a označte.** Na štítek napište datum, sílu směsi, obsah kofeinu na dávku a nejvyšší
+   počet dávek denně.
+
+## Skladování
+
+V suchu, chladu a temnu, mimo dosah dětí. Spotřebujte do 6 měsíců.

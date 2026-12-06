@@ -1,3 +1,16 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { DEFAULT_LOCALE } from '../i18n/config';
+import { t } from '../i18n/ui';
+const locale = DEFAULT_LOCALE;
 ---
-<html lang="cs"><body><h1>BrainZap!</h1></body></html>
+<BaseLayout title={t(locale, 'site.name')} description={t(locale, 'site.tagline')}>
+  <h1>{t(locale, 'site.name')}</h1>
+  <p>{t(locale, 'site.tagline')}</p>
+  <p>
+    BrainZap! je otevřený projekt: recept, data i kód jsou veřejně na GitHubu. Míchačka vám podle hmotnosti a zvolené
+    síly spočítá složení kapsle a navážku pro celou šarži, vždy v mezích, které Evropský úřad pro bezpečnost potravin
+    (EFSA) považuje za bezpečné.
+  </p>
+  <p><a href="/michacka">Spočítat směs</a> · <a href="/bezpecnost">Nejdřív si přečtěte, co je bezpečné</a></p>
+</BaseLayout>
