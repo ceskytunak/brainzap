@@ -196,3 +196,51 @@ describe('parseDataset strictness and gaps', () => {
     ]);
   });
 });
+
+describe('spec 12: fixed actives and override bounds', () => {
+  const raw = () => clone() as any;
+  const ing = (data: any, id: string) => data.ingredients.find((i: any) => i.id === id);
+  const withGinseng = () => {
+    const data = raw();
+    data.bases[0].fixedActives = [{ ingredient: 'panax_ginseng', mgPerServing: 400, ulMgPerDay: 2000 }];
+    return data;
+  };
+
+  test('a base may list fixed actives', () => {
+    expect(() => parseDataset(withGinseng())).not.toThrow();
+  });
+  test('fixed actives must be module_active ingredients', () => {
+    const data = withGinseng();
+    data.bases[0].fixedActives = [{ ingredient: 'beetroot', mgPerServing: 400 }];
+    expect(() => parseDataset(data)).toThrow(/expected module_active/);
+  });
+  test('fixed actives may not repeat an ingredient', () => {
+    const data = withGinseng();
+    data.bases[0].fixedActives.push({ ingredient: 'panax_ginseng', mgPerServing: 100 });
+    expect(() => parseDataset(data)).toThrow(/listed twice/);
+  });
+  test('caffeineOverridePercent only on caffeine sources, within 0–100, min <= max', () => {
+    const wrongRole = raw();
+    ing(wrongRole, 'panax_ginseng').caffeineOverridePercent = { min: 1, max: 5 };
+    expect(() => parseDataset(wrongRole)).toThrow(/only caffeine_source ingredients may declare caffeineOverridePercent/);
+    const data = raw();
+    ing(data, 'caffeine_anhydrous').caffeineOverridePercent = { min: 90, max: 101 };
+    expect(() => parseDataset(data)).toThrow();
+    ing(data, 'caffeine_anhydrous').caffeineOverridePercent = { min: 99, max: 98 };
+    expect(() => parseDataset(data)).toThrow(/min must be <= max/);
+    ing(data, 'caffeine_anhydrous').caffeineOverridePercent = { min: 90, max: 100 };
+    expect(() => parseDataset(data)).not.toThrow();
+  });
+  test('extractRatioOverride only on module_active, at least 1, min <= max', () => {
+    const data = raw();
+    ing(data, 'panax_ginseng').extractRatioOverride = { min: 0.5, max: 4 };
+    expect(() => parseDataset(data)).toThrow();
+    ing(data, 'panax_ginseng').extractRatioOverride = { min: 5, max: 4 };
+    expect(() => parseDataset(data)).toThrow(/min must be <= max/);
+    ing(data, 'panax_ginseng').extractRatioOverride = { min: 1, max: 20 };
+    expect(() => parseDataset(data)).not.toThrow();
+    const wrongRole = raw();
+    ing(wrongRole, 'beetroot').extractRatioOverride = { min: 1, max: 4 };
+    expect(() => parseDataset(wrongRole)).toThrow(/only module_active ingredients may declare extractRatioOverride/);
+  });
+});

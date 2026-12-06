@@ -58,6 +58,16 @@ export const ingredientSchema = z
       .strictObject({ min: z.number().nonnegative(), max: z.number().positive() })
       .refine((r) => r.min <= r.max, 'caffeineMgPerG.min must be <= max')
       .optional(),
+    /** Allowed range for a caffeine % read off a package label (spec 12.2; caffeine sources only). */
+    caffeineOverridePercent: z
+      .strictObject({ min: z.number().positive(), max: z.number().positive().max(100) })
+      .refine((r) => r.min <= r.max, 'caffeineOverridePercent.min must be <= max')
+      .optional(),
+    /** Allowed range for an extract ratio n:1 read off a label; 1 is the plain dried material (spec 12.2). */
+    extractRatioOverride: z
+      .strictObject({ min: z.number().min(1), max: z.number().min(1) })
+      .refine((r) => r.min <= r.max, 'extractRatioOverride.min must be <= max')
+      .optional(),
     bulkDensityGPerMl: z.number().positive(),
     ...provenance,
   })
@@ -73,8 +83,30 @@ export const ingredientSchema = z
         message: 'only caffeine_source ingredients may declare caffeineMgPerG',
       });
     }
+    if (ingredient.role !== 'caffeine_source' && ingredient.caffeineOverridePercent !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['caffeineOverridePercent'],
+        message: 'only caffeine_source ingredients may declare caffeineOverridePercent',
+      });
+    }
+    if (ingredient.role !== 'module_active' && ingredient.extractRatioOverride !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['extractRatioOverride'],
+        message: 'only module_active ingredients may declare extractRatioOverride',
+      });
+    }
   });
 export type Ingredient = z.infer<typeof ingredientSchema>;
+
+/** A non-caffeine active at a fixed dose. `mgPerServing` counts dried-material equivalents (spec 12.1). */
+const fixedDoseSchema = z.strictObject({
+  ingredient: idSchema,
+  mgPerServing: z.number().positive(),
+  /** Tolerable upper intake (EFSA) or legal daily maximum for this ingredient, if one exists. */
+  ulMgPerDay: z.number().positive().optional(),
+});
 
 export const baseSchema = z
   .strictObject({
@@ -85,6 +117,8 @@ export const baseSchema = z
     caffeineShare: z
       .array(z.strictObject({ ingredient: idSchema, share: z.number().positive().max(1) }))
       .min(1),
+    /** Actives present at the same dose in every serving and mode, e.g. ginseng (spec 12.1). */
+    fixedActives: z.array(fixedDoseSchema).optional(),
     ...provenance,
   })
   .superRefine(requireSourcesWhenApproved);
@@ -95,14 +129,7 @@ export const moduleSchema = z
     id: idSchema,
     name: localizedTextSchema,
     ingredients: z
-      .array(
-        z.strictObject({
-          ingredient: idSchema,
-          mgPerServing: z.number().positive(),
-          /** EFSA tolerable upper intake level for this ingredient, if one exists. */
-          ulMgPerDay: z.number().positive().optional(),
-        }),
-      )
+      .array(fixedDoseSchema)
       .min(1),
     contraindications: z.array(screeningFlagSchema),
     ...provenance,
@@ -169,6 +196,9 @@ export const datasetSchema = z
       if (Math.abs(sum - 1) > SHARE_SUM_TOLERANCE) {
         ctx.addIssue({ code: 'custom', path: ['bases', b, 'caffeineShare'], message: `shares sum to ${sum}, expected 1` });
       }
+      const fixed = base.fixedActives ?? [];
+      fixed.forEach((entry, f) => expectRole(entry.ingredient, 'module_active', ['bases', b, 'fixedActives', f, 'ingredient']));
+      expectUnique(fixed.map((entry) => entry.ingredient), ['bases', b, 'fixedActives']);
     });
 
     data.modules.forEach((module, m) => {
