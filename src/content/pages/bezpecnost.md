@@ -15,10 +15,37 @@ Evropský úřad pro bezpečnost potravin (EFSA) v roce 2015 vyhodnotil, že u z
 - **celkový denní příjem do 400 mg** nepředstavuje zdravotní riziko,
 - u těhotných a kojících žen nevzbuzuje obavy **celkový příjem do 200 mg denně** ze všech zdrojů. Směs BrainZap! jim ale není určena (viz níže).
 
-Do denního limitu se počítá všechen kofein: káva, čaj, kola, energetické nápoje i čokoláda.
-Míchačka nikdy nespočítá dávku nad těmito limity, ale nevidí, co jste ten den už vypili.
-
 Zdroj: [EFSA, Scientific Opinion on the safety of caffeine (2015)](https://doi.org/10.2903/j.efsa.2015.4102)
+
+### Kolik kofeinu je v jedné kapsli
+
+Jedna dávka BrainZap! je **jedna kapsle** velikosti 00. Berte **nejvýše jednu kapsli najednou
+a nejvýše 3× denně**. Přesný nejvyšší počet dávek za den uvede míchačka ve výsledku i na štítku.
+
+Kolik kofeinu kapsle obsahuje, záleží na zvolené síle směsi:
+
+| Síla | Řepa v kapsli | Kofein v jedné kapsli |
+|---|---|---|
+| Light | 50 % | asi 49–57 mg |
+| Balanced | 20 % | asi 78–91 mg |
+| Max | žádná | asi 97–114 mg |
+
+Rozpětí vzniká proto, že matcha a guarana obsahují přirozeně různé množství kofeinu. Míchačka vždy
+počítá s horní hranicí, tedy s tím silnějším případem.
+
+Vaši hmotnost a to, jak kofein snášíte, míchačka používá jen ke kontrole. Kofein v jedné kapsli
+nesmí překročit 200 mg ani 3 mg na kilogram vaší hmotnosti. Když kofein snášíte citlivě, je limit
+nižší, 2,1 mg na kilogram.
+
+**Automatické snížení.** Když by zvolená síla tento limit překročila, nebo by se směs nevešla do
+kapsle (třeba proto, že váš kofein má podle obalu nižší čistotu), míchačka nic neodmítne. Sama sníží
+podíl účinné směsi v kapsli tak, aby všechno platilo, a zbytek kapsle doplní řepou. Výsledek i štítek
+to řeknou větou „Upraveno: … % účinné směsi místo … %“ i s důvodem. Při hmotnosti pod 60 kg
+míchačka doporučí sílu Light.
+
+Do denního limitu 400 mg se počítá všechen kofein: káva, čaj, kola, energetické nápoje i čokoláda.
+Tři kapsle síly Max obsahují až 343 mg kofeinu, takže s kávou nebo energetickým nápojem limit snadno
+překročíte. Míchačka nevidí, co jste ten den už vypili.
 
 ## Komu směs nepatří
 
