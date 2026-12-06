@@ -36,6 +36,7 @@ export default function LabelPreview({ label, locale, idPrefix }: Props) {
               <li>{label.perServing.caffeineText}</li>
             </ul>
             <p>{label.dosage.text}</p>
+            {label.reduction !== null && <p className="calc-label-reduction">{label.reduction.text}</p>}
             {label.labelValues !== null && <p>{label.labelValues.text}</p>}
             <ul className="calc-label-warnings">
               {label.warnings.map((w) => (

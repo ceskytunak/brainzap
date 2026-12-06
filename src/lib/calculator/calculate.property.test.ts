@@ -31,13 +31,14 @@ describe('the fixture exercises the interesting paths', () => {
     weightKg: 80, mode: 'max', tolerance: 'normal', screening: [], baseId: 'easy', moduleIds: [], capsuleSize: '00', batchServings: 60,
     confirmedDefaults: ['panax_ginseng'],
   };
-  test('it can produce ok, mode_too_strong and capsule_overflow outcomes', () => {
-    expect(calculate(input, fixtureDataset).kind).toBe('ok');
-    expect(calculate({ ...input, weightKg: 50, tolerance: 'low' }, fixtureDataset).kind).toBe('mode_too_strong');
-    expect(calculate({ ...input, overrides: [{ ingredientId: 'matcha', caffeinePercent: 0.5 }] }, fixtureDataset)).toEqual({
-      kind: 'unfeasible',
-      reason: 'capsule_overflow',
-    });
+  const reasons = (patch: Partial<CalculatorInput>) => {
+    const outcome = calculate({ ...input, ...patch }, fixtureDataset);
+    return outcome.kind === 'ok' ? outcome.result.reductionReasons : outcome.kind;
+  };
+  test('it can produce a full result and reductions for either reason', () => {
+    expect(reasons({})).toEqual([]);
+    expect(reasons({ weightKg: 50, tolerance: 'low' })).toEqual(['caffeine_cap']);
+    expect(reasons({ overrides: [{ ingredientId: 'matcha', caffeinePercent: 0.5 }] })).toEqual(['capsule_fill']);
   });
 });
 

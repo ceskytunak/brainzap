@@ -51,6 +51,8 @@ export interface LabelModel {
     capsulesPerDay: number;
     text: string;
   };
+  /** „Upraveno: …“ when the active fraction was reduced (spec 14.3); null otherwise. */
+  reduction: { activeFraction: number; requestedFraction: number; text: string } | null;
   /** The label values the result used, with the accuracy sentence (spec 12.2); null without any. */
   labelValues: { values: IngredientOverride[]; text: string } | null;
   /** Every warning except the caffeine statement, in `order`. */
@@ -65,6 +67,22 @@ function appliesTo(warning: LabelWarning, ingredientIds: Set<string>, moduleIds:
   if (typeof scope === 'string') return true;
   if ('ingredient' in scope) return ingredientIds.has(scope.ingredient);
   return moduleIds.has(scope.module);
+}
+
+/**
+ * „Upraveno: X % účinné směsi místo Y % (důvod: …).“ for a reduced result (spec 14.3), or null when
+ * nothing was reduced. X and Y are percentages with one decimal. Shared by the result and the label.
+ */
+export function reductionText(result: CalculatorResult, locale: Locale = DEFAULT_LOCALE): string | null {
+  if (result.reductionReasons.length === 0) return null;
+  const percent = new Intl.NumberFormat(LOCALE_TAGS[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return t(locale, 'calc.warning.fraction_reduced', {
+    actual: percent.format(result.activeFraction * 100),
+    requested: percent.format(result.requestedFraction * 100),
+    reasons: result.reductionReasons
+      .map((reason) => t(locale, `calc.reduction.reason.${reason}`))
+      .join(t(locale, 'calc.reduction.reasonSeparator')),
+  });
 }
 
 /**
@@ -125,6 +143,7 @@ export function buildLabel(
     .sort((a, b) => a.order - b.order);
 
   const labelValues = result.labelValues.map((v) => ({ ...v }));
+  const reduced = reductionText(result, locale);
 
   return {
     header: t(locale, 'label.header'),
@@ -161,6 +180,10 @@ export function buildLabel(
         perDayUnit: capsuleUnit(capsulesPerDay),
       }),
     },
+    reduction:
+      reduced === null
+        ? null
+        : { activeFraction: result.activeFraction, requestedFraction: result.requestedFraction, text: reduced },
     labelValues:
       labelValues.length === 0
         ? null

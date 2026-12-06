@@ -257,22 +257,62 @@ describe('CalculatorOutcomeView', () => {
   });
 });
 
-describe('v3 outcomes without a result', () => {
-  const view = (outcome: CalculatorOutcome) =>
-    render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={baseInput} idPrefix="t" />);
+describe('an automatically reduced result (spec 14.3)', () => {
+  /*
+   * uiDataset `easy` (s = 1): C1 = 101.5 + 15.54 + 12 = 129.04 mg at f = 1.
+   * Max at 40 kg low: cap 84 mg → f = 84 / 129.04 = 0.65096 → 65,1 %; light (0.5) is the strongest mode below.
+   * Anhydrous at 95 % in max at 80 kg: M1 = 500 + 106.842 = 606.842 mg → f = 600 / 606.842 = 0.98873 → 98,9 %.
+   */
+  const viewFor = (input: CalculatorInput) =>
+    render(<CalculatorOutcomeView outcome={calculate(input, uiDataset)} dataset={uiDataset} locale="cs" input={input} idPrefix="t" />);
 
-  test('a capsule overflow suggests a weaker mode', () => {
-    view({ kind: 'unfeasible', reason: 'capsule_overflow' });
-    expect(screen.getByText(/nevešla\. Zkuste slabší režim\./)).toBeTruthy();
+  test('a caffeine-cap reduction states the fractions, the reason and the weaker mode', () => {
+    viewFor({ ...baseInput, mode: 'max', weightKg: 40, tolerance: 'low' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Vaše směs');
+    expect(
+      screen.getByText(
+        'Upraveno: 65,1 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti). Doporučujeme režim Light.',
+      ),
+    ).toBeTruthy();
+    // The under-60 kg recommendation stays.
+    expect(screen.getByText('Při hmotnosti pod 60 kg doporučujeme režim Light.')).toBeTruthy();
   });
-  test('a mode too strong names the strongest allowed mode', () => {
-    view({ kind: 'mode_too_strong', strongestAllowed: 'balanced' });
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Zvolený režim je pro vás příliš silný');
-    expect(screen.getByText(/Nejsilnější vhodný režim je Balanced\./)).toBeTruthy();
+  test('a capsule-fill reduction names the capsule volume and suggests balanced', () => {
+    viewFor({ ...baseInput, mode: 'max', overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
+    expect(
+      screen.getByText('Upraveno: 98,9 % účinné směsi místo 100,0 % (důvod: objem kapsle). Doporučujeme režim Balanced.'),
+    ).toBeTruthy();
   });
-  test('a mode too strong with no allowed mode computes nothing', () => {
-    view({ kind: 'mode_too_strong', strongestAllowed: null });
-    expect(screen.getByText(/i v nejslabším režimu\. Směs proto nespočítáme\./)).toBeTruthy();
+  test('without a weaker mode only the reduction is stated', () => {
+    // Below light (0.5) no predefined mode fits; the fixture cannot get there, so the result is built by hand.
+    const plain = calculate({ ...baseInput, mode: 'light' }, uiDataset);
+    if (plain.kind !== 'ok') throw new Error('expected ok outcome');
+    const outcome: CalculatorOutcome = {
+      kind: 'ok',
+      result: { ...plain.result, activeFraction: 0.4321, requestedFraction: 0.5, reductionReasons: ['caffeine_cap', 'capsule_fill'], suggestedMode: null, warnings: ['fraction_reduced'] },
+    };
+    render(<CalculatorOutcomeView outcome={outcome} dataset={uiDataset} locale="cs" input={{ ...baseInput, mode: 'light' }} idPrefix="t" />);
+    expect(
+      screen.getByText('Upraveno: 43,2 % účinné směsi místo 50,0 % (důvod: limit kofeinu podle hmotnosti a objem kapsle).'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Doporučujeme režim/)).toBeNull();
+  });
+  test('no reduction, no „Upraveno“ line', () => {
+    viewFor(baseInput);
+    expect(screen.queryByText(/Upraveno:/)).toBeNull();
+  });
+  test('the old refusals are gone: a too-strong mode at the lowest weight still gives a result', async () => {
+    await acknowledge();
+    await userEvent.click(screen.getByRole('radio', { name: /^Max:/ }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Citlivě/ }));
+    await fillWeightAndSubmit('40');
+    expect(screen.getByRole('heading', { name: 'Vaše směs' })).toBeTruthy();
+    const result = screen.getByRole('region', { name: 'Vaše směs' });
+    expect(within(result).getByText(/^Upraveno: 65,1 % účinné směsi místo 100,0 %.*Doporučujeme režim Light\.$/)).toBeTruthy();
+    // The label states the same reduction, without the suggestion.
+    const panel = screen.getByRole('region', { name: 'Štítek směsi' });
+    expect(within(panel).getByText('Upraveno: 65,1 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti).')).toBeTruthy();
+    expect(screen.queryByText(/příliš silný/)).toBeNull();
   });
 });
 
@@ -280,12 +320,11 @@ describe('placeholders', () => {
   test('no outcome leaves an unreplaced {placeholder} in the text', () => {
     const okInput = baseInput;
     const maxInput: CalculatorInput = { ...baseInput, mode: 'max' };
+    const reducedInput: CalculatorInput = { ...baseInput, mode: 'max', weightKg: 40, tolerance: 'low' };
     const outcomes: [CalculatorOutcome, CalculatorInput][] = [
       [calculate(okInput, uiDataset), okInput],
       [calculate(maxInput, uiDataset), maxInput],
-      [{ kind: 'unfeasible', reason: 'capsule_overflow' }, baseInput],
-      [{ kind: 'mode_too_strong', strongestAllowed: 'light' }, baseInput],
-      [{ kind: 'mode_too_strong', strongestAllowed: null }, baseInput],
+      [calculate(reducedInput, uiDataset), reducedInput],
       [{ kind: 'unfeasible', reason: 'daily_limit_below_one' }, baseInput],
       [{ kind: 'invalid', errors: [{ field: 'weightKg', code: 'out_of_range' }, { field: 'batchServings', code: 'not_integer' }] }, baseInput],
       [{ kind: 'blocked', flags: ['under_18'] }, baseInput],

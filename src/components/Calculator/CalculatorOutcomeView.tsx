@@ -8,6 +8,7 @@ import {
   type CalculatorOutcome,
   type InputError,
 } from '../../lib/calculator';
+import { reductionText } from '../../lib/label/buildLabel';
 import { errorElementId } from './errorIds';
 
 interface Props {
@@ -93,22 +94,7 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
       return (
         <section aria-labelledby={headingId} className="calc-unfeasible">
           <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.unfeasible.title')}</h2>
-          <p>
-            {outcome.reason === 'capsule_overflow'
-              ? t(locale, 'calc.unfeasible.capsule_overflow')
-              : t(locale, 'calc.unfeasible.daily_limit_below_one')}
-          </p>
-        </section>
-      );
-    case 'mode_too_strong':
-      return (
-        <section aria-labelledby={headingId} className="calc-unfeasible">
-          <h2 id={headingId} tabIndex={-1}>{t(locale, 'calc.modeTooStrong.title')}</h2>
-          <p>
-            {outcome.strongestAllowed === null
-              ? t(locale, 'calc.modeTooStrong.none')
-              : t(locale, 'calc.modeTooStrong.suggest', { mode: t(locale, `calc.mode.name.${outcome.strongestAllowed}`) })}
-          </p>
+          <p>{t(locale, 'calc.unfeasible.daily_limit_below_one')}</p>
         </section>
       );
     case 'ok': {
@@ -139,11 +125,19 @@ export default function CalculatorOutcomeView({ outcome, dataset, locale, input,
               })}
             </p>
           )}
-          {r.warnings.map((w) => (
-            <p key={w} id={w === 'max_mode' ? warningId : undefined} className={`calc-warning calc-warning--${w}`}>
-              <strong>{t(locale, 'calc.warning.lead')}</strong> {t(locale, `calc.warning.${w}`)}
-            </p>
-          ))}
+          {r.warnings.map((w) =>
+            w === 'fraction_reduced' ? (
+              // Spec 14.3: the reduction is stated as is, with the weaker mode to choose next time.
+              <p key={w} className={`calc-warning calc-warning--${w}`}>
+                {reductionText(r, locale)}
+                {r.suggestedMode !== null && ` ${t(locale, 'calc.reduction.suggest', { mode: t(locale, `calc.mode.name.${r.suggestedMode}`) })}`}
+              </p>
+            ) : (
+              <p key={w} id={w === 'max_mode' ? warningId : undefined} className={`calc-warning calc-warning--${w}`}>
+                <strong>{t(locale, 'calc.warning.lead')}</strong> {t(locale, `calc.warning.${w}`)}
+              </p>
+            ),
+          )}
           <dl>
             <dt>{t(locale, 'calc.result.caffeine')}</dt>
             <dd>{t(locale, 'calc.result.mgRange', { min: mg.format(r.caffeinePerServingMg.min), max: mg.format(r.caffeinePerServingMg.max) })}</dd>

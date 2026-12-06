@@ -8,8 +8,8 @@ import { dataset } from './load';
 describeSafetyProperties('published dataset (src/data)', dataset);
 
 /*
- * Spec 14: every weight, mode and tolerance of the default base either fits exactly one size 00
- * capsule with a non-negative filler, or is refused as too strong for the weight. Nothing else.
+ * Spec 14: every weight, mode and tolerance of the default base fits exactly one size 00 capsule
+ * with a non-negative filler. A mode too strong for the weight is reduced (spec 14.3), never refused.
  */
 describe('published dataset: one capsule per serving', () => {
   const base = dataset.bases[0]!;
@@ -36,8 +36,10 @@ describe('published dataset: one capsule per serving', () => {
           confirmedDefaults,
         };
         const outcome = calculate(input, dataset);
-        expect(['ok', 'mode_too_strong'], `${weightKg} kg, ${mode}, ${tolerance}`).toContain(outcome.kind);
+        expect(outcome.kind, `${weightKg} kg, ${mode}, ${tolerance}`).toBe('ok');
         if (outcome.kind === 'ok') {
+          // The default forms fill the capsule exactly at f = 1, so only the caffeine cap can reduce.
+          expect(outcome.result.reductionReasons).not.toContain('capsule_fill');
           expect(outcome.result.capsulesPerServing).toBe(1);
           const total = outcome.result.perServing.reduce((sum, a) => sum + a.mg, 0);
           expect(total).toBeCloseTo(fillMg, 9);

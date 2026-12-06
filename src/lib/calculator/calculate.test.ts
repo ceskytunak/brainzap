@@ -80,6 +80,13 @@ describe.each(['max', 'balanced', 'light'] as const)('calculate: spec 14.4 table
     expect(r.recipeActives[0]!.mg).toBeCloseTo(row.ginseng, 3);
     expect(r.recipeActives[0]!.rootEquivalentMg).toBeCloseTo(row.ginseng, 3);
   });
+  test('no reduction: the active fraction is the mode fraction', () => {
+    expect(r.requestedFraction).toBe({ max: 1, balanced: 0.8, light: 0.5 }[mode]);
+    expect(r.activeFraction).toBe(r.requestedFraction);
+    expect(r.reductionReasons).toEqual([]);
+    expect(r.suggestedMode).toBeNull();
+    expect(r.warnings).not.toContain('fraction_reduced');
+  });
 });
 
 describe('calculate: batch', () => {
@@ -104,40 +111,76 @@ describe('calculate: batch', () => {
   });
 });
 
-describe('calculate: weight and tolerance are a safety check (spec 14.3)', () => {
-  const outcome = (input: Partial<CalculatorInput>, data = fixtureDataset) => calculate({ ...baseInput, ...input }, data);
+describe('calculate: weight and tolerance reduce the active fraction continuously (spec 14.3)', () => {
+  /*
+   * f = min(mode fraction, fillMg / M1, cap / C1), cap = min(200, 3 × tolerance × kg). M1 and C1 are the
+   * active mass and the caffeine maximum at f = 1. Default forms: C1 = 114.2233 mg (spec 14.4, max row).
+   * Hand-computed in Python from the spec 14.4 inputs, not from this code.
+   */
+  const C1 = 114.22334384858044;
 
-  // Max mode 114.223 mg: needs 38.07 kg at normal tolerance, 114.223 / 2.1 = 54.39 kg at low.
-  test('max at 50 kg low tolerance is too strong; balanced is the strongest allowed', () => {
-    expect(outcome({ weightKg: 50, tolerance: 'low' })).toEqual({ kind: 'mode_too_strong', strongestAllowed: 'balanced' });
+  test('max at 50 kg low tolerance: cap 105 mg, f = 105 / C1, reason caffeine_cap, suggested balanced', () => {
+    const r = ok({ weightKg: 50, tolerance: 'low' });
+    expect(r.requestedFraction).toBe(1);
+    expect(r.activeFraction).toBeCloseTo(105 / C1, 9);
+    expect(r.activeFraction).toBeCloseTo(0.91925, 5);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(105, 9);
+    expect(r.caffeinePerServingMg.max).toBeLessThanOrEqual(105);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(48.449, 3);
+    expect(mgOf(r, 'matcha')).toBeCloseTo(208.2019 * (105 / C1), 3);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.reductionReasons).toEqual(['caffeine_cap']);
+    expect(r.suggestedMode).toBe('balanced');
+    expect(r.warnings).toEqual(['max_mode', 'fraction_reduced', 'light_recommended']);
   });
-  test('balanced at 50 kg low tolerance is ok (91.38 / 2.1 = 43.5 kg)', () => {
-    expect(outcome({ weightKg: 50, tolerance: 'low', mode: 'balanced' }).kind).toBe('ok');
+  test('balanced at 50 kg low tolerance is not reduced (91.38 / 2.1 = 43.5 kg)', () => {
+    const r = ok({ weightKg: 50, tolerance: 'low', mode: 'balanced' });
+    expect(r.activeFraction).toBe(0.8);
+    expect(r.reductionReasons).toEqual([]);
   });
-  test('light at 40 kg low tolerance is ok (57.11 / 2.1 = 27.2 kg)', () => {
-    expect(outcome({ weightKg: 40, tolerance: 'low', mode: 'light' }).kind).toBe('ok');
+  test('light at 40 kg low tolerance is not reduced (57.11 / 2.1 = 27.2 kg)', () => {
+    expect(ok({ weightKg: 40, tolerance: 'low', mode: 'light' }).activeFraction).toBe(0.5);
   });
-  test('the low-tolerance threshold for max is exact: 54.40 kg ok, 54.39 kg too strong', () => {
-    expect(outcome({ weightKg: 54.4, tolerance: 'low' }).kind).toBe('ok');
-    expect(outcome({ weightKg: 54.39, tolerance: 'low' }).kind).toBe('mode_too_strong');
+  test('the low-tolerance threshold for max is exact: 54.40 kg full, 54.39 kg reduced', () => {
+    expect(ok({ weightKg: 54.4, tolerance: 'low' }).activeFraction).toBe(1);
+    const r = ok({ weightKg: 54.39, tolerance: 'low' });
+    expect(r.activeFraction).toBeCloseTo((3 * 0.7 * 54.39) / C1, 9);
+    expect(r.reductionReasons).toEqual(['caffeine_cap']);
   });
-  test('the strongest allowed mode skips modes that fail too (strong base: 175.56 / 140.45 / 87.78 mg)', () => {
+  test('the suggested mode is the strongest mode at or below f, or null (strong base: C1 = 175.56 mg)', () => {
     const strong = { baseId: 'strong', confirmedDefaults: [] };
-    // 55 kg normal: max needs 58.52 kg, balanced 46.82 kg.
-    expect(outcome({ ...strong, weightKg: 55 })).toEqual({ kind: 'mode_too_strong', strongestAllowed: 'balanced' });
-    // 40 kg low (84 mg): even light (87.78 mg) is too strong.
-    expect(outcome({ ...strong, weightKg: 40, tolerance: 'low', mode: 'light' })).toEqual({ kind: 'mode_too_strong', strongestAllowed: null });
+    // 55 kg normal: f = 165 / 175.56 = 0.93985 → balanced.
+    const r55 = ok({ ...strong, weightKg: 55 });
+    expect(r55.activeFraction).toBeCloseTo(0.9398496, 7);
+    expect(r55.suggestedMode).toBe('balanced');
+    // 40 kg low, light: f = 84 / 175.56 = 0.47847, below every mode → null; the caffeine is exactly the cap.
+    const r40 = ok({ ...strong, weightKg: 40, tolerance: 'low', mode: 'light' });
+    expect(r40.requestedFraction).toBe(0.5);
+    expect(r40.activeFraction).toBeCloseTo(0.4784689, 7);
+    expect(r40.caffeinePerServingMg.max).toBeCloseTo(84, 9);
+    expect(r40.caffeinePerServingMg.max).toBeLessThanOrEqual(84);
+    expect(r40.suggestedMode).toBeNull();
+    expect(r40.reductionReasons).toEqual(['caffeine_cap']);
+    // Balanced at 55 kg: f = min(0.8, 0.93985) = 0.8, nothing reduced.
+    expect(ok({ ...strong, weightKg: 55, mode: 'balanced' }).suggestedMode).toBeNull();
   });
   test('200 mg per serving is a cap at any weight', () => {
     const data = structuredClone(fixtureDataset);
-    // 200 mg anhydrous + 400 mg matcha: max 203 + 20.72 = 223.72 mg; balanced 178.98 mg.
+    // 200 mg anhydrous + 400 mg matcha (s = 1): C1 = 203 + 20.72 = 223.72 mg; f = 200 / 223.72 = 0.89397.
     data.bases.find((b) => b.id === 'strong')!.recipe = [
       { ingredient: 'caffeine_anhydrous', mg: 200 },
       { ingredient: 'matcha', mg: 400 },
     ];
     const strong = { baseId: 'strong', confirmedDefaults: [], weightKg: 150 };
-    expect(outcome(strong, data)).toEqual({ kind: 'mode_too_strong', strongestAllowed: 'balanced' });
+    const max = ok(strong, data);
+    expect(max.activeFraction).toBeCloseTo(0.8939746, 7);
+    expect(max.caffeinePerServingMg.max).toBeCloseTo(200, 9);
+    expect(max.caffeinePerServingMg.max).toBeLessThanOrEqual(200);
+    expect(max.reductionReasons).toEqual(['caffeine_cap']);
+    expect(max.suggestedMode).toBe('balanced');
+    expect(max.maxServingsPerDay).toBe(2);
     const r = ok({ ...strong, mode: 'balanced' }, data);
+    expect(r.activeFraction).toBe(0.8);
     expect(r.caffeinePerServingMg.max).toBeCloseTo(178.976, 3);
     // 400 / 178.98 → 2 servings a day.
     expect(r.maxServingsPerDay).toBe(2);
@@ -169,12 +212,27 @@ describe('calculate: label values change the powder mass, never the dose (spec 1
     expect(totalMg(r)).toBeCloseTo(600, 9);
     expect(r.labelValues).toEqual([{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }]);
   });
-  test('caffeine 95 % in max mode would overfill the capsule: unfeasible, never ok', () => {
-    // 94.637 × 1.015 / 0.95 = 101.112 mg; the active mix would weigh 606.475 mg in a 600 mg capsule.
-    expect(calculate({ ...baseInput, overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] }, fixtureDataset)).toEqual({
-      kind: 'unfeasible',
-      reason: 'capsule_overflow',
-    });
+  test('caffeine 95 % in max mode would overfill the capsule: f = 600 / M1, reason capsule_fill', () => {
+    // 94.637 × 1.015 / 0.95 = 101.112 mg; at f = 1 the active mix weighs M1 = 606.475 mg in a 600 mg capsule.
+    const M1 = 606.4751784824838;
+    const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 });
+    expect(r.activeFraction).toBeCloseTo(600 / M1, 9);
+    expect(r.activeFraction).toBeCloseTo(0.98932, 5);
+    expect(mgOf(r, 'caffeine_anhydrous')).toBeCloseTo(100.033, 3);
+    expect(mgOf(r, 'beetroot')).toBeCloseTo(0, 9);
+    expect(totalMg(r)).toBeCloseTo(600, 9);
+    expect(r.reductionReasons).toEqual(['capsule_fill']);
+    expect(r.suggestedMode).toBe('balanced');
+    // The caffeine is f × C1: the label value does not change C1 (114.2233 mg).
+    expect(r.caffeinePerServingMg.max).toBeCloseTo((600 / M1) * 114.22334384858044, 9);
+    expect(r.caffeinePerServingMg.max).toBeCloseTo(113.004, 3);
+  });
+  test('matcha 0.5 % in light mode: the fill binds below the mode fraction (f = 0.23541), nothing suggested', () => {
+    const r = withOverride({ ingredientId: 'matcha', caffeinePercent: 0.5 }, { mode: 'light' });
+    expect(r.activeFraction).toBeCloseTo(0.2354077, 7);
+    expect(r.reductionReasons).toEqual(['capsule_fill']);
+    expect(r.suggestedMode).toBeNull();
+    expect(r.warnings).toContain('fraction_reduced');
   });
   test('a caffeine % inside the sourced range is computed like the default (99.7 %, spec 12.6)', () => {
     const r = withOverride({ ingredientId: 'caffeine_anhydrous', caffeinePercent: 99.7 });
@@ -295,7 +353,7 @@ describe('calculate: safety screen and validation', () => {
 });
 
 describe('calculate: exact caps', () => {
-  test('caps hold exactly over 20 000 pseudo-random inputs, and mode_too_strong only when a cap would break', () => {
+  test('caps hold exactly over 20 000 pseudo-random inputs, and a reduction happens only when a cap would break', () => {
     let seed = 123456789;
     const next = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -305,6 +363,7 @@ describe('calculate: exact caps', () => {
     const tolerances = ['low', 'normal'] as const;
     const bases = ['easy', 'strong'] as const;
     let okCount = 0;
+    let reduced = 0;
     for (let i = 0; i < 20000; i++) {
       const weightKg = 40 + next() * 110;
       const mode = modes[Math.floor(next() * 3)]!;
@@ -312,16 +371,21 @@ describe('calculate: exact caps', () => {
       const baseId = bases[Math.floor(next() * 2)]!;
       const confirmedDefaults = baseId === 'easy' ? ['panax_ginseng'] : [];
       const outcome = calculate({ ...baseInput, weightKg, mode, tolerance, baseId, confirmedDefaults }, fixtureDataset);
-      if (outcome.kind === 'mode_too_strong') continue;
       if (outcome.kind !== 'ok') throw new Error(`unexpected ${outcome.kind}`);
-      okCount += 1;
       const { min, max } = outcome.result.caffeinePerServingMg;
-      const limit = 3 * weightKg * (tolerance === 'low' ? 0.7 : 1);
-      if (max > limit || max > 200 || outcome.result.maxServingsPerDay * max > 400 || min > max) {
+      const limit = Math.min(200, 3 * weightKg * (tolerance === 'low' ? 0.7 : 1));
+      if (max > limit || outcome.result.maxServingsPerDay * max > 400 || min > max) {
         throw new Error(`cap violated at ${weightKg} ${mode} ${tolerance}: ${min}..${max}, ${outcome.result.maxServingsPerDay}/day`);
       }
+      if (outcome.result.activeFraction < outcome.result.requestedFraction) {
+        reduced += 1;
+        // Reduced only to the cap: the caffeine sits on the limit.
+        expect(max).toBeCloseTo(limit, 9);
+      }
+      okCount += 1;
     }
-    expect(okCount).toBeGreaterThan(10000);
+    expect(okCount).toBe(20000);
+    expect(reduced).toBeGreaterThan(100);
   });
 
   test('inverted caffeine content data (min > max) throws instead of hiding the error', () => {

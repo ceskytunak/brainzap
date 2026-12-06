@@ -53,8 +53,6 @@ const cs = {
   'calc.capsule.option': 'Velikost {id}',
   'calc.blocked.generic':
     'Zadání se nepodařilo bezpečně ověřit, proto směs nespočítáme. Obnovte prosím stránku a zkuste to znovu.',
-  'calc.unfeasible.capsule_overflow':
-    'S údajem z obalu by se směs do jedné kapsle nevešla. Zkuste slabší režim.',
   'calc.warning.lead': 'Upozornění:',
   'calc.unfeasible.title': 'Směs nelze sestavit',
   'calc.result.for': 'Spočítáno pro hmotnost {weight} kg, režim {mode}.',
@@ -72,11 +70,6 @@ const cs = {
   'calc.invalid.batchServings':
     'Počet dávek musí být celé číslo mezi {min} a {max}.',
   'calc.invalid.other': 'Některá volba není platná. Obnovte prosím stránku.',
-  'calc.modeTooStrong.title': 'Zvolený režim je pro vás příliš silný',
-  'calc.modeTooStrong.suggest':
-    'Kofein v jedné kapsli by překročil bezpečný limit pro vaši hmotnost a snášenlivost. Nejsilnější vhodný režim je {mode}.',
-  'calc.modeTooStrong.none':
-    'Kofein v jedné kapsli by překročil bezpečný limit pro vaši hmotnost a snášenlivost i v nejslabším režimu. Směs proto nespočítáme.',
   'calc.unfeasible.daily_limit_below_one': 'Některá složka by už v jedné dávce překročila bezpečný denní limit. Směs proto nespočítáme.',
 
   'calc.result.title': 'Vaše směs',
@@ -92,6 +85,11 @@ const cs = {
   'calc.result.amount': 'Množství',
   'calc.warning.max_mode':
     'Režim Max obsahuje vysokou dávku kofeinu. Nepřekračujte uvedený počet dávek denně, neužívejte jej večer, nekombinujte s kávou ani energetickými nápoji a při bušení srdce, úzkosti nebo nevolnosti přestaňte.',
+  'calc.warning.fraction_reduced': 'Upraveno: {actual} % účinné směsi místo {requested} % (důvod: {reasons}).',
+  'calc.reduction.reason.caffeine_cap': 'limit kofeinu podle hmotnosti',
+  'calc.reduction.reason.capsule_fill': 'objem kapsle',
+  'calc.reduction.reasonSeparator': ' a ',
+  'calc.reduction.suggest': 'Doporučujeme režim {mode}.',
   'calc.warning.light_recommended': 'Při hmotnosti pod 60 kg doporučujeme režim Light.',
   'calc.warning.daily_limit_low': 'Kvůli denním limitům složek užívejte nejvýše jednu dávku denně.',
   'calc.formChoice.legend': '{name}: jakou formu máte?',

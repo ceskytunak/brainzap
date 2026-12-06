@@ -132,6 +132,25 @@ describe('buildLabel: ginseng', () => {
   });
 });
 
+describe('buildLabel: an automatically reduced blend (spec 14.3)', () => {
+  test('no reduction line for a full mode fraction', () => expect(label({}).reduction).toBeNull());
+
+  test('caffeine cap: the same „Upraveno…“ line as the result, without the mode suggestion', () => {
+    // Fixture `strong`, 40 kg low, light: f = 84 / 175.56 = 0.47847 → 47,8 % instead of 50,0 %.
+    const l = label({ weightKg: 40, tolerance: 'low' });
+    expect(l.reduction?.text).toBe('Upraveno: 47,8 % účinné směsi místo 50,0 % (důvod: limit kofeinu podle hmotnosti).');
+    expect(l.reduction?.activeFraction).toBeCloseTo(0.4784689, 7);
+    expect(l.reduction?.requestedFraction).toBe(0.5);
+    expect(allTexts(l).join(' ')).not.toMatch(/Doporučujeme režim/);
+  });
+
+  test('capsule fill: the reason is the capsule volume', () => {
+    // Spec 14.3 example: caffeine 95 %, max, 80 kg normal → f = 600 / 606.475 = 0.98932.
+    const l = label({ ...withGinseng(), mode: 'max', overrides: [{ ingredientId: 'caffeine_anhydrous', caffeinePercent: 95 }] });
+    expect(l.reduction?.text).toBe('Upraveno: 98,9 % účinné směsi místo 100,0 % (důvod: objem kapsle).');
+  });
+});
+
 describe('buildLabel: warning scopes', () => {
   // Modules are not offered in v3 (spec 14.5), so module-scoped warnings are not exercised here.
   const blends: Partial<CalculatorInput>[] = [

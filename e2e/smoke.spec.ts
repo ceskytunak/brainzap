@@ -17,6 +17,25 @@ test('the calculator computes a blend in a real browser', async ({ page }) => {
   await expect(page.getByText('Navážka pro celou šarži')).toBeVisible();
 });
 
+test('a mode too strong for the weight is reduced, not refused (spec 14.3)', async ({ page }) => {
+  await page.goto('/michacka');
+  await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();
+  await page.getByLabel('Hmotnost (kg)').fill('50');
+  await page.getByRole('radio', { name: /^Max:/ }).check();
+  await page.getByRole('radio', { name: /^Citlivě/ }).check();
+  await page.getByRole('radio', { name: /^Mletý sušený kořen/ }).check();
+  await page.getByRole('radio', { name: /^Prášek s běžným obsahem kofeinu/ }).check();
+  await page.getByRole('button', { name: 'Spočítat směs' }).click();
+  // Cap 3 × 0.7 × 50 = 105 mg; f = 105 / 114.223 = 0.91925.
+  const result = page.getByRole('region', { name: 'Vaše směs' });
+  await expect(
+    result.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti). Doporučujeme režim Balanced.'),
+  ).toBeVisible();
+  await expect(result.getByText('Při hmotnosti pod 60 kg doporučujeme režim Light.')).toBeVisible();
+  const label = page.getByRole('region', { name: 'Štítek směsi' });
+  await expect(label.getByText('Upraveno: 91,9 % účinné směsi místo 100,0 % (důvod: limit kofeinu podle hmotnosti).')).toBeVisible();
+});
+
 test('label values from the package are used and echoed', async ({ page }) => {
   await page.goto('/michacka');
   await page.getByRole('button', { name: 'Rozumím a chci pokračovat' }).click();

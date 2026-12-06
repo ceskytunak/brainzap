@@ -9,7 +9,7 @@ import {
   SINGLE_DOSE_CAP_MG,
   TOLERANCE_FACTOR,
 } from './constants';
-import type { BatchLine, CalculatorInput, CalculatorOutcome, IngredientAmount, Mode, RecipeActive, Warning } from './types';
+import type { BatchLine, CalculatorInput, CalculatorOutcome, IngredientAmount, Mode, RecipeActive, ReductionReason, Warning } from './types';
 import { overrideField, snapshotInput, validateWithOverrides } from './validate';
 
 function byId<T extends { id: string }>(items: T[], id: string): T {
@@ -52,7 +52,7 @@ function floorTo(value: number, steps: number): number {
 const floorBatchGrams = (grams: number) => (grams >= 1 ? floorTo(grams, 100) : floorTo(grams, 1000));
 const roundTo2 = (value: number) => Math.round(value * 100) / 100;
 
-/** Strongest first: the order in which `mode_too_strong` looks for an allowed mode. */
+/** Strongest first: the order in which a reduced result looks for the mode to suggest. */
 const MODES_STRONGEST_FIRST: readonly Mode[] = ['max', 'balanced', 'light'];
 
 export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorOutcome {
@@ -97,46 +97,66 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
   const scale = capsule.fillMg / recipeTotalMg;
 
   /**
-   * One serving in `mode`. Each entry's dose is in its default form (dried root, plain powder).
-   * A label value changes the powder mass only, never the dose (spec 14.2): a caffeine source keeps
+   * One serving at active fraction 1 (spec 14.2). Each entry's dose is in its default form (dried root,
+   * plain powder). A label value changes the powder mass only, never the dose: a caffeine source keeps
    * its caffeine at the sourced maximum, an n:1 extract keeps its root equivalent.
    */
-  const servingFor = (mode: Mode) => {
-    const fraction = MODE_ACTIVE_FRACTION[mode];
-    const lines = base.recipe.map((entry) => {
-      const item = ingredient(entry.ingredient);
-      const dose = entry.mg * scale * fraction;
-      if (item.role === 'caffeine_source') {
-        const caffeineMg = (dose * caffeineRange(item).max) / 1000;
-        const content = effectiveCaffeine(item);
-        const mass = (caffeineMg / content.max) * 1000;
-        return { entry, item, dose, mass, caffeineMin: (mass * content.min) / 1000, caffeineMax: (mass * content.max) / 1000 };
-      }
-      return { entry, item, dose, mass: dose / extractRatioFor(entry.ingredient), caffeineMin: 0, caffeineMax: 0 };
+  const full = base.recipe.map((entry) => {
+    const item = ingredient(entry.ingredient);
+    const dose = entry.mg * scale;
+    if (item.role === 'caffeine_source') {
+      const caffeineMg = (dose * caffeineRange(item).max) / 1000;
+      const content = effectiveCaffeine(item);
+      return { entry, item, dose, mass: (caffeineMg / content.max) * 1000, content };
+    }
+    return { entry, item, dose, mass: dose / extractRatioFor(entry.ingredient), content: { min: 0, max: 0 } };
+  });
+  /** Every mass and dose scales linearly with the active fraction (spec 14.3). */
+  const servingAt = (fraction: number) => {
+    const lines = full.map((l) => {
+      const mass = l.mass * fraction;
+      return { ...l, dose: l.dose * fraction, mass, caffeineMin: (mass * l.content.min) / 1000, caffeineMax: (mass * l.content.max) / 1000 };
     });
-    const caffeineMax = lines.reduce((sum, l) => sum + l.caffeineMax, 0);
-    const caffeineMin = lines.reduce((sum, l) => sum + l.caffeineMin, 0);
-    return { lines, caffeineMin, caffeineMax };
+    return {
+      lines,
+      activeMg: lines.reduce((sum, l) => sum + l.mass, 0),
+      caffeineMin: lines.reduce((sum, l) => sum + l.caffeineMin, 0),
+      caffeineMax: lines.reduce((sum, l) => sum + l.caffeineMax, 0),
+    };
   };
 
   // 4. Weight and tolerance only check the result (spec 14.3): 200 mg and 3 mg/kg × tolerance per serving.
+  //    A mode too strong, or a blend too big for the capsule, is reduced to the largest active fraction
+  //    that meets both, instead of failing: f = min(mode fraction, fillMg / M1, cap / C1).
   const singleDoseLimitMg = Math.min(SINGLE_DOSE_CAP_MG, MAX_MG_PER_KG * TOLERANCE_FACTOR[input.tolerance] * input.weightKg);
-  const withinCaps = (mode: Mode) => servingFor(mode).caffeineMax <= singleDoseLimitMg;
-  if (!withinCaps(input.mode)) {
-    return { kind: 'mode_too_strong', strongestAllowed: MODES_STRONGEST_FIRST.find(withinCaps) ?? null };
+  const requestedFraction = MODE_ACTIVE_FRACTION[input.mode];
+  const atOne = servingAt(1);
+  const capLimit = singleDoseLimitMg / atOne.caffeineMax;
+  // The default forms fill the capsule exactly at f = 1; the tolerance keeps float noise in that sum
+  // from counting as a reduction. The filler below absorbs it.
+  const fillBinds = atOne.activeMg * requestedFraction > capsule.fillMg * (1 + EPSILON);
+  const fillLimit = fillBinds ? capsule.fillMg / atOne.activeMg : Infinity;
+  let activeFraction = Math.min(requestedFraction, fillLimit, capLimit);
+  let serving = servingAt(activeFraction);
+  // cap / C1 × C1 may land one float step above the cap; step down until it holds exactly.
+  for (let i = 0; i < 64 && serving.caffeineMax > singleDoseLimitMg; i++) {
+    activeFraction *= 1 - 1e-15;
+    serving = servingAt(activeFraction);
   }
+  if (serving.caffeineMax > singleDoseLimitMg) throw new Error('caffeine cap not met: invalid data');
+  const reduced = activeFraction < requestedFraction;
+  const reductionReasons: ReductionReason[] = [];
+  if (reduced && capLimit <= fillLimit) reductionReasons.push('caffeine_cap');
+  if (reduced && fillLimit <= capLimit) reductionReasons.push('capsule_fill');
+  const suggestedMode = reduced ? (MODES_STRONGEST_FIRST.find((m) => MODE_ACTIVE_FRACTION[m] <= activeFraction) ?? null) : null;
 
-  const { lines, caffeineMax } = servingFor(input.mode);
-  let { caffeineMin } = servingFor(input.mode);
+  const { lines, caffeineMax } = serving;
+  let { caffeineMin } = serving;
   if (caffeineMin > caffeineMax * (1 + 1e-12)) throw new Error('caffeine min exceeds max: invalid data');
   caffeineMin = Math.min(caffeineMin, caffeineMax);
 
-  // 5. Beetroot fills the rest. A label value with less caffeine than the sourced range needs more
-  //    powder; if that no longer fits, nothing is computed. The tolerance absorbs float noise only.
-  const activeMg = lines.reduce((sum, l) => sum + l.mass, 0);
-  const fillerRaw = capsule.fillMg - activeMg;
-  if (fillerRaw < -capsule.fillMg * EPSILON) return { kind: 'unfeasible', reason: 'capsule_overflow' };
-  const fillerMg = Math.max(0, fillerRaw);
+  // 5. Beetroot fills the rest; never negative (float noise of the exact fill only).
+  const fillerMg = Math.max(0, capsule.fillMg - serving.activeMg);
 
   // 6. Daily limit: the 400 mg caffeine cap, every UL (in default-form doses, so ginseng counts
   //    dried root), and the practical ceiling of 3.
@@ -179,12 +199,17 @@ export function calculate(rawInput: CalculatorInput, data: Dataset): CalculatorO
 
   const warnings: Warning[] = [];
   if (input.mode === 'max') warnings.push('max_mode');
+  if (reduced) warnings.push('fraction_reduced');
   if (input.weightKg < LIGHT_RECOMMENDED_BELOW_KG && input.mode !== 'light') warnings.push('light_recommended');
   if (maxServingsPerDay < 2) warnings.push('daily_limit_low');
 
   return {
     kind: 'ok',
     result: {
+      requestedFraction,
+      activeFraction,
+      reductionReasons,
+      suggestedMode,
       caffeinePerServingMg: { min: caffeineMin, max: caffeineMax },
       capsulesPerServing: 1,
       perServing,

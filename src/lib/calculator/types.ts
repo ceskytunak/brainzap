@@ -69,6 +69,8 @@ export interface BatchLine {
 
 export type Warning =
   | 'max_mode'
+  /** The active fraction was reduced below the mode's (spec 14.3); the result says why and by how much. */
+  | 'fraction_reduced'
   /** Under 60 kg in a mode other than light: a recommendation, never a block (spec 14.3). */
   | 'light_recommended'
   | 'daily_limit_low';
@@ -84,7 +86,21 @@ export interface RecipeActive {
   extractRatio: number;
 }
 
+/** Why the active fraction was reduced (spec 14.3): the per-serving caffeine cap, or the capsule's fill. */
+export type ReductionReason = 'caffeine_cap' | 'capsule_fill';
+
 export interface CalculatorResult {
+  /** The mode's share of active mix in the capsule (spec 14.2): max 1, balanced 0.8, light 0.5. */
+  requestedFraction: number;
+  /**
+   * The share actually used: min(requestedFraction, fillMg / M1, cap / C1), where M1 and C1 are the
+   * active mass and the caffeine maximum at fraction 1 and cap = min(200, 3 × tolerance × kg) (spec 14.3).
+   */
+  activeFraction: number;
+  /** The constraints that set `activeFraction` below `requestedFraction`; empty when nothing was reduced. */
+  reductionReasons: ReductionReason[];
+  /** When reduced: the strongest mode whose fraction is at most `activeFraction`, or null if none is. Null otherwise. */
+  suggestedMode: Mode | null;
   /**
    * Real caffeine per serving: depends on where in its range each source falls. `max` uses the
    * upper content bounds (or the exact label value) and is what every cap is checked against.
@@ -109,12 +125,5 @@ export type CalculatorOutcome =
   /** `flags` may be empty for malformed input (e.g. a non-array screening); the UI must then show a generic reason. */
   | { kind: 'blocked'; flags: ScreeningFlag[] }
   | { kind: 'invalid'; errors: InputError[] }
-  /**
-   * The chosen mode's caffeine exceeds 200 mg or 3 mg/kg × tolerance (spec 14.3). `strongestAllowed`
-   * is the strongest mode within both caps, or null if none is.
-   */
-  | { kind: 'mode_too_strong'; strongestAllowed: Mode | null }
-  /** A label value needs more powder than the capsule holds (e.g. a caffeine % below the sourced range). */
-  | { kind: 'unfeasible'; reason: 'capsule_overflow' }
   | { kind: 'unfeasible'; reason: 'daily_limit_below_one' }
   | { kind: 'ok'; result: CalculatorResult };
