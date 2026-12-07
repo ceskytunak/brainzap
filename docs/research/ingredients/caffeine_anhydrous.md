@@ -37,6 +37,16 @@ Notes on the conversion:
 - **Assays above 100 %.** Values over 1000 mg/g are analytical tolerance. Physically, pure caffeine cannot contain more than 1000 mg/g. Using 1020 as the upper bound is therefore conservative.
 - **Monohydrate.** The USP monograph also covers caffeine monohydrate (Mr 212.21 vs 194.19 for anhydrous). Monohydrate sold "as is" would contain about 194.19 / 212.21 ≈ 915 mg/g. This is my calculation from the USP molar masses. It is lower, so it is the safe direction. BrainZap specifies the anhydrous form.
 
+**Verbatim assay text (re-read 2026-12-07).**
+- [1] Ph. Eur. 7.0, monograph 04/2008:0267, DEFINITION: "Content : 98.5 per cent to 101.5 per cent (dried substance)." TESTS: "Loss on drying (2.2.32) : maximum 0.5 per cent, determined on 1.000 g by drying in an oven at 105 °C for 1 h."
+- [2] USP (2019) preview, DEFINITION: "Caffeine is anhydrous or contains one molecule of water of hydration. It contains NLT 98.5% and NMT 101.0% of C8H10N4O2, calculated on the anhydrous basis."
+- [3] USP (2024) preview, DEFINITION: "Caffeine is anhydrous or contains one molecule of water of hydration. It contains NLT 98.0% and NMT 102.0% of caffeine (C8H10N4O2), calculated on the anhydrous basis."
+- EDQM: I found no openly accessible EDQM page with the text of the current Ph. Eur. monograph 0267 (the current edition is sold by subscription), so the current edition is not quoted. The Ph. Eur. quote is from the 7.0 edition via a third-party mirror, not from an official host. The USP quotes are from USP's own preview pages.
+
+**Data entry.** `src/data/ingredients.yaml` uses 985–1015 mg/g, which is the Ph. Eur. 7.0 range [1] (dried substance). It cites [1] and [3]. Switching to the combined 980–1020 is an owner decision.
+
+**Label override (`caffeineOverridePercent`).** 90–100 % is not from a pharmacopoeia. It is the allowed range for a caffeine % read off a package label, set in the BrainZap spec, section 12.2 [11]. A label value below the pharmacopoeial minimum (for example a caffeine blend) is treated as an exact non-standard product (spec 12.6, 14.3).
+
 **Source access (please check).**
 - [1] is a third-party mirror (drugfuture.com) of the Ph. Eur. 7.0 text. The current Ph. Eur. edition is not openly accessible, so I could not confirm whether the current text is unchanged.
 - [2] and [3] are USP's own public preview pages, which show the DEFINITION section. The full monograph is behind a subscription.
@@ -73,9 +83,9 @@ Notes on the conversion:
 - The register's public search covers only Authorised, Non-authorised and Revoked claims. A claim still pending would not appear there. **Conclusion: we print no caffeine health claims.**
 
 ## Sources
-1. European Pharmacopoeia 7.0, monograph 04/2008:0267 "Caffeine / Coffeinum", read via the third-party mirror drugfuture.com, https://www.drugfuture.com/Pharmacopoeia/EP7/DATA/0267E.PDF, accessed 2026-12-06.
-2. USP–NF, "Caffeine", USP 35–NF 30 / United States Pharmacopeia (2019), DEFINITION preview, USP, https://doi.usp.org/USPNF/USPNF_M11170_04_01.html, accessed 2026-12-06. The same text was also read on the mirror https://www.drugfuture.com/Pharmacopoeia/USP35/data/v35300/usp35nf30s0_m11170.html.
-3. USP–NF, "Caffeine", United States Pharmacopeia (2024), DEFINITION preview, USP, https://doi.usp.org/USPNF/USPNF_M11170_05_01.html, accessed 2026-12-06.
+1. European Pharmacopoeia 7.0, monograph 04/2008:0267 "Caffeine / Coffeinum", read via the third-party mirror drugfuture.com, https://www.drugfuture.com/Pharmacopoeia/EP7/DATA/0267E.PDF, accessed 2026-12-06, re-read 2026-12-07.
+2. USP–NF, "Caffeine", USP 35–NF 30 / United States Pharmacopeia (2019), DEFINITION preview, USP, https://doi.usp.org/USPNF/USPNF_M11170_04_01.html, accessed 2026-12-06, re-read 2026-12-07. The same text was also read on the mirror https://www.drugfuture.com/Pharmacopoeia/USP35/data/v35300/usp35nf30s0_m11170.html.
+3. USP–NF, "Caffeine", United States Pharmacopeia (2024), DEFINITION preview, USP, https://doi.usp.org/USPNF/USPNF_M11170_05_01.html, accessed 2026-12-06, re-read 2026-12-07.
 4. EU Register of nutrition and health claims made on foods, European Commission, https://ec.europa.eu/food/food-feed-portal/screen/health-claims/eu-register, accessed 2026-12-06. The dataset was read from the register's backend endpoint https://ec.europa.eu/food/food-feed-portal/backend/api/policy-items?foodDomain=nut&authorisationType=nut_auth: 2337 entries, of which 269 are authorised.
 5. EFSA NDA Panel, "Scientific Opinion on the safety of caffeine", EFSA Journal 2015;13(5):4102, doi 10.2903/j.efsa.2015.4102, https://efsa.onlinelibrary.wiley.com/doi/10.2903/j.efsa.2015.4102, accessed 2026-12-06. Not accessible: HTTP 403. The figures above were taken from [6].
 6. "EFSA explains risk assessment: Caffeine", EFSA (2015), https://www.efsa.europa.eu/sites/default/files/corporate_publications/files/efsaexplainscaffeine150527.pdf, accessed 2026-12-06.
@@ -83,6 +93,7 @@ Notes on the conversion:
 8. "Guidance for Industry: Highly Concentrated Caffeine in Dietary Supplements", U.S. FDA, April 2018, https://www.fda.gov/regulatory-information/search-fda-guidance-documents/guidance-industry-highly-concentrated-caffeine-dietary-supplements, accessed 2026-12-06.
 9. Carrillo JA, Benitez J. "Clinically significant pharmacokinetic interactions between dietary caffeine and medications." Clin Pharmacokinet. 2000;39(2):127-53, doi 10.2165/00003088-200039020-00004, PubMed abstract, https://pubmed.ncbi.nlm.nih.gov/10976659/, accessed 2026-12-06.
 10. Commission Regulation (EU) 2016/1411 of 24 August 2016 refusing to authorise certain health claims made on foods…, recitals 5–6. Read on legislation.gov.uk (EUR-Lex returned an empty page to the fetcher), https://www.legislation.gov.uk/eur/2016/1411/data.xht, accessed 2026-12-06. EUR-Lex: http://eur-lex.europa.eu/legal-content/EN/TXT/?uri=uriserv:OJ.L_.2016.230.01.0001.01.ENG
+11. BrainZap rework design spec, sections 12.2, 12.6 and 14.3, https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md, accessed 2026-12-07.
 
 ## Owner approval
 - Approved by: — Date: —

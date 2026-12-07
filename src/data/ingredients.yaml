@@ -6,6 +6,22 @@
   bulkDensityGPerMl: 0.29
   status: draft
   sources:
+    - title: 'European Pharmacopoeia 7.0, monograph 04/2008:0267 "Caffeine", Definition: "Content : 98.5 per cent to 101.5 per cent (dried substance)." (985–1015 mg/g; text read on the third-party mirror drugfuture.com)'
+      url: https://www.drugfuture.com/Pharmacopoeia/EP7/DATA/0267E.PDF
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'USP–NF (2024), "Caffeine", Definition: "NLT 98.0% and NMT 102.0% of caffeine (C8H10N4O2), calculated on the anhydrous basis." (980–1020 mg/g, wider than the Ph. Eur. range used here)'
+      url: https://doi.usp.org/USPNF/USPNF_M11170_05_01.html
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'BrainZap research: anhydrous caffeine (pharmacopoeial assay ranges, mg/g conversion)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/ingredients/caffeine_anhydrous.md
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'BrainZap spec, section 12.2: allowed label caffeine content for anhydrous caffeine 90–100 %'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-07
     - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
       url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
       publisher: other
@@ -16,6 +32,14 @@
   bulkDensityGPerMl: 0.5
   status: draft
   sources:
+    - title: 'BrainZap spec, section 14.2: beetroot fills the rest of the 00 capsule (max 0 %, balanced 20 %, light 50 %)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'BrainZap research: legal status, owner decision (2026-12-06): Beta vulgaris included as the filler'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/legal-status.md
+      publisher: other
+      accessed: 2026-12-07
     - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
       url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
       publisher: other
@@ -28,6 +52,26 @@
   formChoiceRequired: true
   status: draft
   sources:
+    - title: 'EMA HMPC: European Union herbal monograph on Panax ginseng C.A.Mey., radix, EMA/HMPC/27744/2023, Rev. 1, 29. 5. 2024, bod 2 (b: powdered herbal substance; highest dry-extract DER 7:1, "DER 2-7:1", "DER 3-7:1")'
+      url: https://www.ema.europa.eu/en/documents/herbal-monograph/final-european-union-herbal-monograph-panax-ginseng-camey-radix-revision-1_en.pdf
+      publisher: EMA
+      accessed: 2026-12-07
+    - title: 'BrainZap research: Panax ginseng (dried root as default form, extract ratio bounds 1–7:1)'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/ingredients/panax_ginseng.md
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'BrainZap research: legal status, owner decision after dose research (2026-12-06): dried root 600 mg per serving, extract ratio override 1–7:1, explicit form choice'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/legal-status.md
+      publisher: other
+      accessed: 2026-12-07
+    - title: 'Vyhláška č. 58/2018 Sb., o doplňcích stravy a složení potravin, příloha 1, část 1, řádek 9 (Panax ginseng, sušený kořen, 2000 mg)'
+      url: https://e-sbirka.gov.cz/sb/2018/58
+      publisher: CZ
+      accessed: 2026-12-06
+    - title: 'BrainZap spec, sections 12.2, 12.5 and 12.6: extract ratio n:1 from the label (default 1:1 = dried root), allowed ratio 1–7, required form choice'
+      url: https://github.com/ceskytunak/brainzap/blob/main/docs/superpowers/specs/2026-12-06-brainzap-rework-design.md
+      publisher: other
+      accessed: 2026-12-07
     - title: 'BrainZap research: bulk density of the powders (mid-range value, owner decision 2026-12-06)'
       url: https://github.com/ceskytunak/brainzap/blob/main/docs/research/bulk-density.md
       publisher: other
