@@ -21,8 +21,8 @@
     "verify": "npm run check && npm test && npm run build"
   },
   "dependencies": {
-    "@astrojs/react": "7.1.9",
-    "astro": "7.4.14",
+    "@astrojs/react": "7.1.10",
+    "astro": "7.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "yaml": "2.9.1",
